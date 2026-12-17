@@ -1,9 +1,32 @@
 # zustand-hook-form
 
-React forms whose state lives in a Zustand store. Each field subscribes to its own path, so a
-keystroke re-renders the field and the components that read it, and nothing else. On top of that
-core sit a react-hook-form compatible API for migration and declarative cascade rules for fields
-that follow other fields.
+React forms whose state lives in a Zustand store, with react-hook-form's API for migration.
+
+## Why this exists
+
+react-hook-form is the default choice for React forms, and for most forms it is the right one.
+This library comes from a large business application whose forms outgrew it. One entered value
+recalculated many others, the server recalculated the whole draft and sent it back, and side
+panels and other screens read the same draft. Each of those had to be built around
+react-hook-form instead of with it: `useEffect` + `setValue` chains for derived fields,
+`watch()` re-rendering the whole form, `reset` losing the "unsaved changes" baseline on every
+recalculation, and a second store kept in sync by hand for everything outside the form.
+
+The app ended up with its own smaller form layer: react-hook-form's ideas on a Zustand store,
+with derived fields declared as rules. This package is that layer, extracted and made
+compatible, so a react-hook-form codebase can move to it one import at a time.
+
+What changes compared with react-hook-form:
+
+- **The form is a Zustand store.** Each component subscribes to the paths it shows, so a
+  keystroke re-renders that field and its readers only, and code outside the form tree reads
+  and writes the same store.
+- **Derived fields are rules, not effects.** A cascade rule writes them in the same commit as the
+  edit that caused them: one render, no intermediate values, no echo loops.
+- **Migration is an import change.** `zustand-hook-form/compat` keeps react-hook-form's API;
+  components then move to the core hooks where it pays off.
+
+## Entry points
 
 | Entry | What it gives you |
 | --- | --- |
@@ -33,19 +56,57 @@ that write or migrate forms with it. For Claude Code, copy it into the project:
 mkdir -p .claude/skills && cp -R node_modules/zustand-hook-form/skills/zustand-hook-form .claude/skills/
 ```
 
-## When it helps
+## Where react-hook-form gets in the way
 
-react-hook-form is fast for forms where each input owns its value. It gets harder when:
+Each problem below, what it costs with react-hook-form, and what this library does instead:
 
-- one edit derives many other fields, and `useEffect` + `setValue` chains render several times
-  and show half-updated values in between;
-- a server calculation returns the whole draft, and every result goes through `reset` or a long
-  run of `setValue` calls;
-- panels, maps or other routes outside the form tree need the same draft;
-- `watch()` in the form root re-renders the whole form on every keystroke.
+| Problem in react-hook-form | What happens | Here |
+| --- | --- | --- |
+| A field derived from others needs `useEffect` + `setValue` | Each hop of the chain is another render, users see half-updated totals, and effects need guards against echo loops | A cascade rule writes the derived fields in the same commit as the edit: one render, order and cycles checked once when the rules are built, and the value the user just typed is never overwritten |
+| `watch()` in the form root | The whole form re-renders whenever a watched value changes (every keystroke for `watch()` with no argument), and the React Compiler skips a component that calls `watch()` | Each component subscribes to the paths it shows (`useFieldValue('total')`), so a keystroke re-renders that field and its readers only |
+| A server recalculation returns the whole draft | `reset(result)` moves the dirty baseline, so "unsaved changes" is lost; `setValue` per field notifies every subscriber once per field | `replaceValues(result)` writes everything in one commit and keeps `defaultValues` as the baseline |
+| Panels, maps or other routes need the draft | Context everywhere, or a copy in another store kept in sync by hand | The form is a Zustand store: `createFormStore` outside React, `bindFormHooks(store)` without a provider, `store.getState()` and `store.subscribe` anywhere, devtools and persist middleware, or a slice of an existing store |
+| Several fields change together | `setValue` ×N notifies N times | `setValues({ a, b, c })` and `updateValue` (an Immer recipe) commit once |
+| A slow submit finishes after the form was reset or reloaded | Its errors and flags land on the new data | A newer submit, `reset` or `replaceValues` makes the running one stale and its result is dropped |
+| UI state that belongs to the form (an open section, a recalculation in flight, server warnings) | `useState` in the root re-renders the form, and `formState` has no place for it | Typed `meta` next to the values, never dirty and never validated, read with `useFormMeta` |
 
-Here the draft is a Zustand store: readable and writable from anywhere, written in one commit per
-action, and subscribed to by path.
+## Features
+
+- **Path subscriptions.** `useFieldValue`, `useFieldValues`, `useFieldState`, `useController`
+  and `useFormSelector` re-render only when what they read changes. Values are frozen and share
+  every untouched sub-tree with the defaults, so unchanged paths keep their identity.
+- **One commit per action.** Every write updates values, dirty state, derived fields and meta in a
+  single store update.
+- **Cascade rules** (`/cascade`). Declared `deps` and `writes`, one owning rule per path,
+  dependency order, cycle detection, protection of the user's own edit, and `runOnLoad` for
+  values the server does not send. The engine has no React imports and runs on the server too.
+- **Dirty like react-hook-form.** A field is dirty while it differs from its default, compared
+  deeply; typing the default back makes it clean.
+- **Race-safe submit.** `useFormSubmit` and `useZodSubmit` return a handler for
+  `<form onSubmit>`, and drop results that a newer submit, `reset` or `replaceValues` has made
+  stale.
+- **Field arrays** with stable row ids. A row that did not change keeps its `field` object, so
+  memoized row components skip renders.
+- **Typed paths.** `createTypedFormHooks<T>()` makes a wrong field name a compile error.
+- **Zustand integration.** `createFormStore` with a middleware enhancer, `bindFormHooks`, and
+  `createFormSlice` for a form inside a feature store.
+- **react-hook-form compatible API** (`/compat`): `useForm`, `register`, `Controller`,
+  `useWatch`, `useFormState`, `useFieldArray`, `FormProvider`, `useFormContext`, and
+  resolvers from `@hookform/resolvers`.
+- **zod** (`/zod`): `zodResolver`, `useZodSubmit` and `useZodValidation`, for zod 3 and 4.
+- **Agent skill.** A skill for coding agents ships in the package (see Install).
+- React 18 and 19, zustand 4.5 and 5, ESM and CommonJS, TypeScript types for every entry.
+
+## When to stay on react-hook-form
+
+- The form is small and its fields do not depend on each other. Selector subscriptions and
+  cascade rules buy little there.
+- The form relies on behaviour `/compat` does not reproduce: `isValid` computed eagerly,
+  `shouldUnregister`, `reset` with `keepValues` or `keepDirty`, `delayError`, native
+  validation. The full list is in
+  [docs/migrating-from-react-hook-form.md](docs/migrating-from-react-hook-form.md#what-differs).
+- Bundle size matters more than the problems above: this library depends on `zustand` and
+  `immer`.
 
 ## Quick start: react-hook-form API
 
