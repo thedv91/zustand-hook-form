@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `useFormSelector` compares the selection field by field by default, as `useFormMeta` and
+  `useFormMetadata` do. A selector returning a new object with unchanged fields no longer throws
+  "Maximum update depth exceeded".
+- The default equality of `useFormSelector`, `useFormMeta` and `useFormMetadata` compares arrays
+  and plain objects field by field and anything else by reference. A selected Date, Map, Set,
+  File or class instance re-renders when it is replaced; it used to compare equal to any other
+  instance of its type and keep showing the old value.
+
 ## 0.1.2
 
 - `useFieldArray` accepts optional and nullable arrays (`rows?: Row[] | null`), as generated API

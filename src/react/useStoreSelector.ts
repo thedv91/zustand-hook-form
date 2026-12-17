@@ -10,7 +10,7 @@ import type { StoreApi } from 'zustand/vanilla';
 export function useStoreSelector<S, U>(
   store: StoreApi<S>,
   selector: (state: S) => U,
-  equalityFn: (a: U, b: U) => boolean = Object.is
+  equalityFn: (a: U, b: U) => boolean = Object.is,
 ): U {
   const cache = useRef<{ value: U } | null>(null);
   const getSnapshot = (): U => {
@@ -23,15 +23,24 @@ export function useStoreSelector<S, U>(
   return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
 }
 
+// A Date, Map, File or class instance has no own enumerable keys to compare, so two different
+// ones would look equal; only arrays and plain objects are compared field by field.
+function isPlainContainer(value: unknown): value is object {
+  if (typeof value !== 'object' || value === null) return false;
+  if (Array.isArray(value)) return true;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 export function shallowEqual<U>(a: U, b: U): boolean {
   if (Object.is(a, b)) return true;
-  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
+  if (!isPlainContainer(a) || !isPlainContainer(b)) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const keysA = Object.keys(a);
   if (keysA.length !== Object.keys(b).length) return false;
   return keysA.every(
     (k) =>
       Object.hasOwn(b, k) &&
-      Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])
+      Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
   );
 }

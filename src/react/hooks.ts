@@ -123,7 +123,7 @@ export function useFormMetaIn<M, U>(
 export function useFormSelectorIn<T, M, U>(
   store: Store<T, M>,
   selector: (state: FormStore<T, M>) => U,
-  equalityFn?: (a: U, b: U) => boolean,
+  equalityFn: (a: U, b: U) => boolean = shallowEqual,
 ): U {
   return useStoreSelector(store, selector, equalityFn);
 }
@@ -233,7 +233,10 @@ export function useFormMeta<M, U>(
   return useFormMetaIn<M, U>(useFormStoreApi('useFormMeta'), selector, equalityFn);
 }
 
-/** Any selector over the whole store state, as with Zustand's `useStore`. */
+/**
+ * Any selector over the whole store state, as with Zustand's `useStore`, except that an array or
+ * plain object selection is compared field by field unless `equalityFn` is given.
+ */
 export function useFormSelector<T, U, M = Record<string, unknown>>(
   selector: (state: FormStore<T, M>) => U,
   equalityFn?: (a: U, b: U) => boolean,

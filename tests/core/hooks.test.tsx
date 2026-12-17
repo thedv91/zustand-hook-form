@@ -12,12 +12,17 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
 import {
   FormProvider,
+  createFormStore,
+  type FormStore,
   useController,
   useFieldValue,
   useFieldValues,
   useFormApi,
   useFormMetadata,
+  useFormMeta,
+  useFormSelector,
   useFormSubmit,
+  bindFormHooks,
 } from '../../src';
 
 interface Shape {
@@ -401,5 +406,72 @@ describe('useFormSubmit', () => {
     });
     expect(onValid).toHaveBeenCalledTimes(1);
     expect(onInvalid).not.toHaveBeenCalled();
+  });
+});
+
+describe('useFormSelector', () => {
+  it('compares a selected object field by field', () => {
+    const store = createFormStore<Shape>({ defaultValues: defaults });
+    let renders = 0;
+    function Sum() {
+      renders++;
+      const { a } = useFormSelector((s: FormStore<Shape>) => ({ a: s.values.a }));
+      return <p>{a}</p>;
+    }
+    render(
+      <FormProvider store={store}>
+        <Sum />
+      </FormProvider>,
+    );
+    renders = 0;
+    act(() => store.getState().setValue('b', 3));
+    expect(renders).toBe(0);
+    act(() => store.getState().setValue('a', 5));
+    expect(renders).toBe(1);
+  });
+
+  it('re-renders when a selected Date or a Date in meta is replaced', () => {
+    type Dated = { eta: Date };
+    const store = createFormStore<Dated, { syncedAt: Date }>({
+      defaultValues: { eta: new Date('2020-01-01') },
+      defaultMeta: { syncedAt: new Date('2020-01-01') },
+    });
+    function Eta() {
+      const eta = useFormSelector((s: FormStore<Dated>) => s.values.eta);
+      const syncedAt = useFormMeta((m: { syncedAt: Date }) => m.syncedAt);
+      return <p>{`${eta.getUTCFullYear()} ${syncedAt.getUTCFullYear()}`}</p>;
+    }
+    const view = render(
+      <FormProvider store={store}>
+        <Eta />
+      </FormProvider>,
+    );
+    act(() => store.getState().setValue('eta', new Date('2030-01-01')));
+    act(() => store.getState().setMeta(() => ({ syncedAt: new Date('2031-01-01') })));
+    expect(view.container.textContent).toBe('2030 2031');
+  });
+
+  it('applies the same default to bound hooks and lets an equality function override it', () => {
+    const store = createFormStore<Shape>({ defaultValues: defaults });
+    const hooks = bindFormHooks(store);
+    const renders = { bound: 0, byReference: 0 };
+    function Bound() {
+      renders.bound++;
+      return <p>{hooks.useFormSelector((s) => ({ a: s.values.a })).a}</p>;
+    }
+    function ByReference() {
+      renders.byReference++;
+      const values = hooks.useFormSelector((s) => s.values, Object.is);
+      return <p>{values.a}</p>;
+    }
+    render(
+      <>
+        <Bound />
+        <ByReference />
+      </>,
+    );
+    renders.bound = renders.byReference = 0;
+    act(() => store.getState().setValue('b', 3));
+    expect(renders).toEqual({ bound: 0, byReference: 1 });
   });
 });
