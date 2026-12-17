@@ -34,6 +34,10 @@ Read the reference that matches the task before writing code:
 - `references/migrating-from-react-hook-form.md`: the migration procedure, the one-to-one
   mapping, and the behaviours that differ from react-hook-form.
 - `references/cascade.md`: writing rules, ownership, field arrays, testing rules.
+- `node_modules/zustand-hook-form/docs/recipes/`: tested solutions to common problems: derived
+  fields, render isolation, a server recalculation, a draft shared outside the form, batch
+  writes, a slow submit, UI state in `meta`, and a generated type that nests itself. Start from
+  the matching recipe when the task is one of these.
 
 ## Rules that keep a form correct
 

@@ -46,6 +46,8 @@ Invariants the code relies on:
 
 `docs/` and `skills/zustand-hook-form/` (`SKILL.md` + `references/`) are published in the npm package; `skills/**/evals` is excluded via `files`. Both are written for users and coding agents of the library. A change to public behaviour or API must update the README, the matching `docs/*.md` and the skill's `references/*.md` in the same change, and claims in them must match `src/`. The eval cases in `skills/zustand-hook-form/evals/` follow the skill-creator layout (`prompt.md`, `case.yaml`, `graders/`).
 
+Each recipe in `docs/recipes/<slug>.md` shows the code between `// recipe:start` and `// recipe:end` in `tests/recipes/<slug>.test.tsx`, and `tests/recipes/docs-match.test.ts` fails when the two differ, so change them together. Recipe code imports `zustand-hook-form` by name, as users do; `vitest.config.ts` and `tests/tsconfig.json` map the name to `src/`.
+
 ## Conventions
 
 - Prettier: single quotes, semicolons, width 100, trailing commas.

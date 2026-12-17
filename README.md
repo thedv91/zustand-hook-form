@@ -68,8 +68,11 @@ Each problem below, what it costs with react-hook-form, and what this library do
 | Panels, maps or other routes need the draft | Context everywhere, or a copy in another store kept in sync by hand | The form is a Zustand store: `createFormStore` outside React, `bindFormHooks(store)` without a provider, `store.getState()` and `store.subscribe` anywhere, devtools and persist middleware, or a slice of an existing store |
 | Several fields change together | `setValue` ×N notifies N times | `setValues({ a, b, c })` and `updateValue` (an Immer recipe) commit once |
 | A generated API type nests itself, such as a tree whose items hold `children` of their own type | Path types stop where the type repeats, so `items.0.children.0.name` is not a valid field name, and the form ends up holding a flattened copy that has to be mapped back onto the server object before saving | Paths follow the nesting for up to seven segments, array indices included (`children.0.children.0.children.0.label`), through optional and nullable arrays, so the form can hold the object the server sent, every field included, and `useFieldArray` works on the nested rows |
-| A slow submit finishes after the form was reset or reloaded | Its errors and flags land on the new data | A newer submit, `reset` or `replaceValues` makes the running one stale and its result is dropped |
+| A slow submit finishes after the form was reset or reloaded | Its errors and flags land on the new data | A newer submit, `reset` or `replaceValues` makes the running one stale: its errors are not written and `onValid` does not run |
 | UI state that belongs to the form (an open section, a recalculation in flight, server warnings) | `useState` in the root re-renders the form, and `formState` has no place for it | Typed `meta` next to the values, never dirty and never validated, read with `useFormMeta` |
+
+Each row has a worked recipe with the react-hook-form version next to it and a test behind it:
+[docs/recipes](docs/recipes/README.md).
 
 ## Features
 

@@ -52,11 +52,14 @@ Each re-renders only when what it selects changes.
 | `useController(path)` | `{ value, onChange(value), onBlur(), error, invalid, touched, dirty }` for a controlled input |
 | `useFormMetadata(select, eq?)` | a selection of `{ errors, touched, dirty, isDirty, isSubmitting, isSubmitted, isSubmitSuccessful, submitCount }` |
 | `useFormMeta(select, eq?)` | a selection of `meta` |
-| `useFormSelector(select, eq?)` | any selection of the whole store state, like Zustand's `useStore` |
+| `useFormSelector(select, eq?)` | any selection of the whole store state, like Zustand's `useStore` but compared field by field |
 
 Select the narrowest thing: `useFormMetadata((m) => m.isSubmitting)` re-renders on submit
-changes only, `useFormMetadata((m) => m)` on everything. Pass `shallowEqual`-style equality when
-a selector builds a new object or array.
+changes only, `useFormMetadata((m) => m)` on everything. The three selector hooks compare the
+selection field by field by default (arrays and plain objects; a Date or Map is compared by
+reference), so `(s) => ({ a: s.values.a, b: s.values.b })` is fine; a field
+built on every call (`s.values.lines.map(...)`) never compares equal and throws "Maximum update
+depth exceeded", so select it apart or pass an equality function as the second argument.
 
 ## Writing: the form API
 
@@ -86,9 +89,15 @@ path; field arrays use it), `'none'` (write without rules). `replaceValues` take
 ## Submit
 
 ```tsx
+const api = useFormApi<Order>();
 const submit = useFormSubmit<Order>({
-  resolver: async (values) => ({ errors: await validate(values) }), // optional; may also return values
-  onValid: async (values) => { await saveOrder(values); api.reset(values); },
+  // optional; returning values hands onValid exactly what was validated
+  resolver: async (values) => ({ values, errors: await validate(values) }),
+  onValid: async (checked) => {
+    const saved = await saveOrder(checked);
+    if (api.getValues() !== checked) return; // edited or reloaded meanwhile: keep what is there
+    api.reset(saved);
+  },
   onInvalid: (errors) => focusFirst(errors),
 });
 
@@ -99,7 +108,11 @@ With zod, `useZodSubmit(schema, { onValid, onInvalid })` from `zustand-hook-form
 once and hands `onValid` the parsed output (transforms applied). `useZodValidation(schema)`
 returns a function that validates now, writes the errors and returns whether the form is valid.
 
-A newer submit, `reset` or `replaceValues` makes a running submit stale: its result is dropped.
+A newer submit, `reset` or `replaceValues` makes a running submit stale: its errors are not
+written and `onValid` does not run. An `onValid` that has started is not cancelled, so it
+compares the values with what it sent before writing, as above (`docs/recipes/stale-submit.md`).
+`useZodSubmit` hands `onValid` the parsed output, a new object, so there take
+`const sent = api.getValues()` at the start of `onValid` and compare with that.
 `reset` and `replaceValues` also clear `isSubmitting`; after a newer submit it stays true until
 that one ends. Writing a custom submit? Follow the same shape:
 `const token = beginSubmit()` → await → `if (!isCurrentSubmitToken(token)) return` → write →

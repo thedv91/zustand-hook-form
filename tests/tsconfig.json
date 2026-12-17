@@ -2,7 +2,11 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noUncheckedIndexedAccess": false,
-    "noUnusedLocals": false
+    "noUnusedLocals": false,
+    "paths": {
+      "zustand-hook-form": ["../src/index.ts"],
+      "zustand-hook-form/*": ["../src/*/index.ts"]
+    }
   },
   "include": [
     ".",
