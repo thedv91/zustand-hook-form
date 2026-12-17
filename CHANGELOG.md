@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+No library changes. Published from GitHub Actions through npm trusted publishing, so this
+and later versions carry npm provenance linking each tarball to its source commit.
+
 ## 0.1.0
 
 First release.
