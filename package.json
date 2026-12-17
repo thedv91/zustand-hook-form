@@ -1,6 +1,6 @@
 {
   "name": "zustand-hook-form",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "React forms on a Zustand store: selector subscriptions for large forms, a react-hook-form compatible API for migration, and declarative cascade rules.",
   "keywords": [
     "react",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - `useFieldArray` accepts optional and nullable arrays (`rows?: Row[] | null`), as generated API
   types declare them, including arrays nested inside a type that nests itself.
