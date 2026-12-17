@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - `useFormSelector` compares the selection field by field by default, as `useFormMeta` and
   `useFormMetadata` do. A selector returning a new object with unchanged fields no longer throws
@@ -9,6 +9,8 @@
   and plain objects field by field and anything else by reference. A selected Date, Map, Set,
   File or class instance re-renders when it is replaced; it used to compare equal to any other
   instance of its type and keep showing the old value.
+- `docs/recipes` holds a recipe for each problem in the README table, with the react-hook-form
+  version beside it. Each recipe's code runs in a test.
 
 ## 0.1.2
 
