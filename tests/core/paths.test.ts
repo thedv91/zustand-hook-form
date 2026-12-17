@@ -1,4 +1,5 @@
-import type { FieldPath, FieldValue } from '../../src';
+import type { ArrayFieldPath, ArrayItem, FieldPath, FieldValue } from '../../src';
+import type { GeneratedDto0, GeneratedDto1 } from './fixtures/generated-dto';
 import { getAtPath, setAtPath } from '../../src';
 
 interface NestedShape {
@@ -39,10 +40,58 @@ describe('FieldPath / FieldValue (type-level)', () => {
     expectTypeOf<FieldValue<NestedShape, 'items.0.name'>>().toEqualTypeOf<string>();
   });
 
+  it('resolves value types through optional and nullable containers', () => {
+    type Doc = { rows?: { name: string; tags?: string[] | null }[] | null; meta?: { by: string } };
+    expectTypeOf<FieldValue<Doc, 'rows.0.name'>>().toEqualTypeOf<string>();
+    expectTypeOf<FieldValue<Doc, 'rows.0.tags'>>().toEqualTypeOf<string[] | null | undefined>();
+    expectTypeOf<FieldValue<Doc, 'meta.by'>>().toEqualTypeOf<string>();
+  });
+
   it('rejects invalid paths at compile time', () => {
     // @ts-expect-error "user.address.nope" is not a valid path
     const _bad: FieldPath<NestedShape> = 'user.address.nope';
     void _bad;
+  });
+});
+
+interface TreeNode {
+  label: string;
+  tags: string[];
+  pair: [{ xs: number[] }, string];
+  children?: TreeNode[] | null;
+}
+
+describe('ArrayFieldPath / ArrayItem (type-level)', () => {
+  it('accepts optional and nullable arrays, as generated DTOs declare them', () => {
+    expectTypeOf<'children'>().toExtend<ArrayFieldPath<TreeNode>>();
+    expectTypeOf<'tags'>().toExtend<ArrayFieldPath<TreeNode>>();
+    expectTypeOf<ArrayItem<TreeNode, 'children'>>().toEqualTypeOf<TreeNode>();
+  });
+
+  it('follows a type that nests itself', () => {
+    expectTypeOf<'children.0.children'>().toExtend<ArrayFieldPath<TreeNode>>();
+    expectTypeOf<'children.0.children.3.tags'>().toExtend<ArrayFieldPath<TreeNode>>();
+    expectTypeOf<ArrayItem<TreeNode, 'children.0.children'>>().toEqualTypeOf<TreeNode>();
+  });
+
+  it('reaches arrays inside tuples', () => {
+    expectTypeOf<'pair.0.xs'>().toExtend<ArrayFieldPath<TreeNode>>();
+    expectTypeOf<ArrayItem<TreeNode, 'pair.0.xs'>>().toEqualTypeOf<number>();
+  });
+
+  it('rejects paths that do not hold an array', () => {
+    // @ts-expect-error "label" holds a string
+    const _scalar: ArrayFieldPath<TreeNode> = 'label';
+    // @ts-expect-error "children.0" is one row, not the array
+    const _row: ArrayFieldPath<TreeNode> = 'children.0';
+    void _scalar;
+    void _row;
+  });
+
+  it('covers paths across a large self-nesting generated DTO', () => {
+    expectTypeOf<'children.0.many0'>().toExtend<ArrayFieldPath<GeneratedDto0>>();
+    expectTypeOf<'one1.many0.0.children'>().toExtend<ArrayFieldPath<GeneratedDto0>>();
+    expectTypeOf<ArrayItem<GeneratedDto0, 'children.0.many0'>>().toEqualTypeOf<GeneratedDto1>();
   });
 });
 

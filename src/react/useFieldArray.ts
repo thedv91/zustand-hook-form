@@ -1,15 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { getAtPath, type FieldPath, type FieldValue } from '../core/paths';
+import { getAtPath, type ArrayFieldPath, type ArrayItem, type FieldPath } from '../core/paths';
 import type { FormStoreApi } from '../core/store';
 import { useFormStoreApi } from './context';
 import { useFieldValueIn } from './hooks';
 
-export type ArrayFieldPath<T> = {
-  [P in FieldPath<T>]: FieldValue<T, P> extends readonly unknown[] ? P : never;
-}[FieldPath<T>];
-
-export type ArrayItem<T, P extends FieldPath<T>> =
-  FieldValue<T, P> extends readonly (infer U)[] ? U : never;
+export type { ArrayFieldPath, ArrayItem };
 
 export type FieldArrayWithId<TItem, TKeyName extends string = 'id'> = TItem & {
   [K in TKeyName]: string;
@@ -92,7 +87,9 @@ export function useFieldArrayIn<
   options?: UseFieldArrayOptions<TKeyName>,
 ): UseFieldArrayReturn<TItem, TKeyName> {
   const keyName = (options?.keyName ?? 'id') as TKeyName;
-  const raw = useFieldValueIn<T, P>(store, path) as unknown;
+  // Every array path is a field path; for a generic T the compiler cannot prove it.
+  const fieldPath = path as string as FieldPath<T>;
+  const raw = useFieldValueIn<T, FieldPath<T>>(store, fieldPath) as unknown;
   const items = (Array.isArray(raw) ? raw : EMPTY) as readonly TItem[];
 
   // Keys belong to the array they were made for. The hook's own operations set both together;
@@ -127,18 +124,19 @@ export function useFieldArrayIn<
   const mutate = useCallback(
     (recipe: (draft: TItem[]) => void, rows?: ReadonlyArray<number | null>) =>
       store.getState().updateValue(
-        path,
+        fieldPath,
         ((draft: TItem[] | undefined) => {
           if (!draft) {
             const fresh: TItem[] = [];
             recipe(fresh);
-            return fresh;
+            // Writing [] over a missing or null array would make an untouched form dirty.
+            return fresh.length > 0 ? fresh : undefined;
           }
           recipe(draft);
         }) as never,
         { derive: 'notify', rows },
       ),
-    [store, path],
+    [store, fieldPath],
   );
 
   // One operation runs on the rows and on their old indices, so the keys, errors and touched

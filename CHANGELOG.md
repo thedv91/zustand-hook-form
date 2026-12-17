@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- `useFieldArray` accepts optional and nullable arrays (`rows?: Row[] | null`), as generated API
+  types declare them, including arrays nested inside a type that nests itself.
+- `ArrayFieldPath` walks the type for array paths directly. It used to filter every field path,
+  which overflowed the TypeScript compiler (`RangeError: Map maximum size exceeded`) on large
+  generated DTOs.
+- `FieldValue` resolves through optional and nullable objects and arrays instead of giving
+  `unknown`, so `setValue`, `useWatch` and `useFieldValue` check the value type on those paths.
+  A wrong value passed through such a path compiled before and is now a type error. As in
+  react-hook-form, the leaf type does not add `undefined` when a container on the way is missing.
+- `ArrayItem` takes any string path and strips `null` and `undefined` from the array.
+- `remove`, `swap`, `move`, `update` and `replace([])` leave a missing or `null` array as it is
+  instead of writing `[]`, so they no longer make an untouched form dirty.
+
 ## 0.1.1
 
 No library changes. Published from GitHub Actions through npm trusted publishing, so this

@@ -67,6 +67,7 @@ Each problem below, what it costs with react-hook-form, and what this library do
 | A server recalculation returns the whole draft | `reset(result)` moves the dirty baseline, so "unsaved changes" is lost; `setValue` per field notifies every subscriber once per field | `replaceValues(result)` writes everything in one commit and keeps `defaultValues` as the baseline |
 | Panels, maps or other routes need the draft | Context everywhere, or a copy in another store kept in sync by hand | The form is a Zustand store: `createFormStore` outside React, `bindFormHooks(store)` without a provider, `store.getState()` and `store.subscribe` anywhere, devtools and persist middleware, or a slice of an existing store |
 | Several fields change together | `setValue` ×N notifies N times | `setValues({ a, b, c })` and `updateValue` (an Immer recipe) commit once |
+| A generated API type nests itself, such as a tree whose items hold `children` of their own type | Path types stop where the type repeats, so `items.0.children.0.name` is not a valid field name, and the form ends up holding a flattened copy that has to be mapped back onto the server object before saving | Paths follow the nesting for up to seven segments, array indices included (`children.0.children.0.children.0.label`), through optional and nullable arrays, so the form can hold the object the server sent, every field included, and `useFieldArray` works on the nested rows |
 | A slow submit finishes after the form was reset or reloaded | Its errors and flags land on the new data | A newer submit, `reset` or `replaceValues` makes the running one stale and its result is dropped |
 | UI state that belongs to the form (an open section, a recalculation in flight, server warnings) | `useState` in the root re-renders the form, and `formState` has no place for it | Typed `meta` next to the values, never dirty and never validated, read with `useFormMeta` |
 
@@ -87,7 +88,11 @@ Each problem below, what it costs with react-hook-form, and what this library do
   stale.
 - **Field arrays** with stable row ids. A row that did not change keeps its `field` object, so
   memoized row components skip renders.
-- **Typed paths.** `createTypedFormHooks<T>()` makes a wrong field name a compile error.
+- **Typed paths.** `createTypedFormHooks<T>()` makes a wrong field name a compile error. Paths
+  are typed up to seven segments deep, array indices included, follow a type that nests itself,
+  and resolve through optional and nullable objects and arrays, the way generated API types
+  declare them. As in react-hook-form, a value read through a container that may be missing is
+  typed as the leaf type, without `undefined`.
 - **Zustand integration.** `createFormStore` with a middleware enhancer, `bindFormHooks`, and
   `createFormSlice` for a form inside a feature store.
 - **react-hook-form compatible API** (`/compat`): `useForm`, `register`, `Controller`,

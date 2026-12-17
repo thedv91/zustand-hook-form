@@ -49,6 +49,7 @@ import `react-hook-form` themselves, so keep it installed until you switch to
 | `exact` and `disabled` in `useWatch` / `useFormState` | narrow or pause the subscription | accepted and ignored: a name also matches the paths below it, and the hook always subscribes |
 | `useFieldArray` ids after `reset` / `replaceValues` / `setValue` of the whole array | regenerated | a row object that survived keeps its id; a new object takes the id of the row at its index when that row is gone, so same-length new data keeps the ids by index |
 | `deps` in `register` | re-validates on change | re-validates when the field itself validates |
+| Field names inside a type that nests itself (`children: Node[]`) | stop where the type repeats: `children.0.children` is not a valid name | follow the nesting for up to seven segments, array indices included |
 | Values held in the form | cloned | plain objects and arrays are copied and frozen; class instances (dayjs, File, Map) are kept by reference |
 
 ## Step 2: move hot paths to the core hooks

@@ -34,37 +34,77 @@ type FieldPathInternal<T, D extends number> = [D] extends [never]
         }[keyof T & string]
       : never;
 
+type ArrayPathImpl<K extends string | number, V, D extends number> = V extends
+  Primitive | BrowserNativeObject
+  ? never
+  : V extends readonly unknown[]
+    ? `${K}` | `${K}.${ArrayPathInternal<V, D>}`
+    : `${K}.${ArrayPathInternal<V, D>}`;
+
+type ArrayPathInternal<T, D extends number> = [D] extends [never]
+  ? never
+  : T extends readonly (infer U)[]
+    ? IsTuple<T & readonly unknown[]> extends true
+      ? {
+          [K in TupleKeys<T & readonly unknown[]> & string]-?: ArrayPathImpl<
+            K,
+            (T & readonly unknown[])[K & keyof (T & readonly unknown[])],
+            Prev[D]
+          >;
+        }[TupleKeys<T & readonly unknown[]> & string]
+      : ArrayPathImpl<number, U, Prev[D]>
+    : T extends object
+      ? {
+          [K in keyof T & string]-?: ArrayPathImpl<K, T[K], Prev[D]>;
+        }[keyof T & string]
+      : never;
+
+/**
+ * The paths of `T` that hold an array, an optional or nullable one included.
+ * Built by its own walk: filtering `FieldPath<T>` through `FieldValue` costs one
+ * instantiation per path and overflows the compiler on large generated DTOs.
+ */
+export type ArrayFieldPath<T> = ArrayPathInternal<T, 6>;
+
+/** The item type of the array at `P`, with `null` and `undefined` taken off the array. */
+export type ArrayItem<T, P extends string> =
+  NonNullable<FieldValue<T, P>> extends readonly (infer U)[] ? U : never;
+
 /** Every dot path into `T`, array items addressed by index: `'items.0.name'`. */
 export type FieldPath<T> =
   AnyIsNever<FieldPathInternal<T, 6>> extends true ? string : FieldPathInternal<T, 6>;
 
+// A null or undefined container adds nothing: `unknown` from it would swallow the union,
+// so every path through an optional array or object would resolve to `unknown`.
 type FieldValueImpl<T, P extends string, D extends number> = [D] extends [never]
   ? unknown
-  : P extends `${infer Head}.${infer Rest}`
-    ? T extends readonly (infer U)[]
-      ? IsTuple<T & readonly unknown[]> extends true
-        ? Head extends keyof T
-          ? FieldValueImpl<T[Head & keyof T], Rest, Prev[D]>
-          : unknown
-        : FieldValueImpl<U, Rest, Prev[D]>
-      : T extends object
-        ? Head extends keyof T
-          ? FieldValueImpl<T[Head], Rest, Prev[D]>
-          : unknown
-        : unknown
-    : T extends readonly (infer U)[]
-      ? P extends `${number}`
+  : T extends null | undefined
+    ? never
+    : P extends `${infer Head}.${infer Rest}`
+      ? T extends readonly (infer U)[]
         ? IsTuple<T & readonly unknown[]> extends true
-          ? P extends keyof T
-            ? T[P & keyof T]
+          ? Head extends keyof T
+            ? FieldValueImpl<T[Head & keyof T], Rest, Prev[D]>
             : unknown
-          : U
-        : unknown
-      : T extends object
-        ? P extends keyof T
-          ? T[P]
+          : FieldValueImpl<U, Rest, Prev[D]>
+        : T extends object
+          ? Head extends keyof T
+            ? FieldValueImpl<T[Head], Rest, Prev[D]>
+            : unknown
           : unknown
-        : unknown;
+      : T extends readonly (infer U)[]
+        ? P extends `${number}`
+          ? IsTuple<T & readonly unknown[]> extends true
+            ? P extends keyof T
+              ? T[P & keyof T]
+              : unknown
+            : U
+          : unknown
+        : T extends object
+          ? P extends keyof T
+            ? T[P]
+            : unknown
+          : unknown;
 
 /** The type of the value at `P` inside `T`. */
 export type FieldValue<T, P extends string> = FieldValueImpl<T, P, 6>;

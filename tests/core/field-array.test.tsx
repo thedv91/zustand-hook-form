@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
-import { createFormStore } from '../../src';
+import { bindFormHooks, createFormStore } from '../../src';
+import { useFieldArray as useCompatFieldArray, useForm } from '../../src/compat';
 import { useFieldArrayIn } from '../../src/react/useFieldArray';
 
 interface Row {
@@ -100,5 +101,74 @@ describe('useFieldArray keys follow every operation', () => {
     expect(n2).toBe(r2);
     expect(n1).not.toBe(r1);
     expect(n1!.id).toBe(r1!.id);
+  });
+});
+
+describe('useFieldArray on an array the server may leave out', () => {
+  interface Node {
+    label: string;
+    children?: Node[] | null;
+  }
+
+  it.each([
+    ['missing', { label: 'root' }],
+    ['null', { label: 'root', children: null }],
+  ] as const)('append starts a %s array', (_name, defaults) => {
+    const store = createFormStore<Node>({ defaultValues: defaults });
+    const hook = renderHook(() => useFieldArrayIn<Node, 'children'>(store, 'children'));
+    expect(hook.result.current.fields).toEqual([]);
+
+    act(() => hook.result.current.append({ label: 'leaf' }));
+
+    expect(store.getState().values.children).toEqual([{ label: 'leaf' }]);
+    expect(hook.result.current.fields.map((f) => f.label)).toEqual(['leaf']);
+  });
+
+  it.each([
+    ['remove', (a: any) => a.remove()],
+    ['swap', (a: any) => a.swap(0, 1)],
+    ['move', (a: any) => a.move(0, 1)],
+    ['update', (a: any) => a.update(0, { label: 'x' })],
+    ['replace with no rows', (a: any) => a.replace([])],
+  ] as const)('%s leaves a null array null and the form clean', (_name, op) => {
+    const store = createFormStore<Node>({ defaultValues: { label: 'root', children: null } });
+    const hook = renderHook(() => useFieldArrayIn<Node, 'children'>(store, 'children'));
+
+    act(() => op(hook.result.current));
+
+    expect(store.getState().values.children).toBeNull();
+    expect(store.getState().dirty).toEqual({});
+  });
+
+  it('the compat and bound hooks take nullable arrays nested through the same type', () => {
+    const store = createFormStore<Node>({
+      defaultValues: { label: 'root', children: [{ label: 'a' }] },
+    });
+    const bound = renderHook(() => bindFormHooks(store).useFieldArray('children.0.children'));
+    act(() => bound.result.current.append({ label: 'a1' }));
+    expect(store.getState().values.children?.[0]?.children).toEqual([{ label: 'a1' }]);
+
+    const compat = renderHook(() => {
+      const form = useForm<Node>({ defaultValues: { label: 'root', children: null } });
+      return useCompatFieldArray({ control: form.control, name: 'children' });
+    });
+    act(() => compat.result.current.append({ label: 'b' }));
+    expect(compat.result.current.fields.map((f) => f.label)).toEqual(['b']);
+  });
+
+  it('edits rows nested through the same type', () => {
+    const store = createFormStore<Node>({
+      defaultValues: { label: 'root', children: [{ label: 'a', children: [{ label: 'a1' }] }] },
+    });
+    const hook = renderHook(() =>
+      useFieldArrayIn<Node, 'children.0.children'>(store, 'children.0.children'),
+    );
+
+    act(() => hook.result.current.append({ label: 'a2' }));
+
+    expect(store.getState().values.children?.[0]?.children?.map((n) => n.label)).toEqual([
+      'a1',
+      'a2',
+    ]);
   });
 });
