@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: order-form-derived-total
+expected_outcome: |
+  A typechecking OrderForm built on zustand-hook-form, with the total computed by a cascade rule committed with each edit, lines rendered from useFieldArray keyed by field.id with each row reading its own paths, zod validation wired through the library, and saveOrder called on a valid submit.

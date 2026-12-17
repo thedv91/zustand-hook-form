@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: shared-draft-recalc
+expected_outcome: |
+  The quote store is created once outside the form tree and shared by the form and the header summary, the summary subscribes to the grand total path only, and Recalculate loads the server answer with replaceValues so the dirty baseline stays the originally loaded quote.
+context:
+  scaffold_script: place-files.sh

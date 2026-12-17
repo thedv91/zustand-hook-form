@@ -1,0 +1,128 @@
+{
+  "name": "zustand-hook-form",
+  "version": "0.1.0",
+  "description": "React forms on a Zustand store: selector subscriptions for large forms, a react-hook-form compatible API for migration, and declarative cascade rules.",
+  "keywords": [
+    "react",
+    "form",
+    "forms",
+    "zustand",
+    "react-hook-form",
+    "validation",
+    "zod",
+    "hooks"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thedv91/zustand-hook-form.git"
+  },
+  "homepage": "https://github.com/thedv91/zustand-hook-form#readme",
+  "bugs": {
+    "url": "https://github.com/thedv91/zustand-hook-form/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "docs",
+    "skills",
+    "!skills/**/evals",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./compat": {
+      "import": {
+        "types": "./dist/compat/index.d.ts",
+        "default": "./dist/compat/index.js"
+      },
+      "require": {
+        "types": "./dist/compat/index.d.cts",
+        "default": "./dist/compat/index.cjs"
+      }
+    },
+    "./cascade": {
+      "import": {
+        "types": "./dist/cascade/index.d.ts",
+        "default": "./dist/cascade/index.js"
+      },
+      "require": {
+        "types": "./dist/cascade/index.d.cts",
+        "default": "./dist/cascade/index.cjs"
+      }
+    },
+    "./zod": {
+      "import": {
+        "types": "./dist/zod/index.d.ts",
+        "default": "./dist/zod/index.js"
+      },
+      "require": {
+        "types": "./dist/zod/index.d.cts",
+        "default": "./dist/zod/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.json",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "prepublishOnly": "pnpm check"
+  },
+  "peerDependencies": {
+    "react": ">=18.2.0",
+    "zustand": ">=4.5.0"
+  },
+  "dependencies": {
+    "immer": "^10.1.1"
+  },
+  "devDependencies": {
+    "@hookform/resolvers": "^5.9.2",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "dayjs": "^1.11.13",
+    "jsdom": "^26.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-hook-form": "^7.93.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "zod": "^3.25.0",
+    "zustand": "^5.0.8"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "typesVersions": {
+    "*": {
+      "compat": [
+        "./dist/compat/index.d.ts"
+      ],
+      "cascade": [
+        "./dist/cascade/index.d.ts"
+      ],
+      "zod": [
+        "./dist/zod/index.d.ts"
+      ]
+    }
+  },
+  "packageManager": "pnpm@12.29.0"
+}
