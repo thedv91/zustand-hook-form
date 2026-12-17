@@ -18,6 +18,8 @@ pnpm check                           # typecheck + test + build; prepublishOnly 
 npx publint && npx @arethetypeswrong/cli --pack .   # package-shape checks before a release
 ```
 
+Releases: bump `version` in `package.json`, add a `## <version>` section to `CHANGELOG.md`, push, then publish a GitHub release tagged `v<version>`. `.github/workflows/publish.yml` checks that the tag, `package.json` and the changelog agree, publishes to npm through trusted publishing (environment `npm`, no token), and fills empty release notes from the changelog section.
+
 CI (`.github/workflows/ci.yml`) runs `pnpm check` four times. It runs once with the latest deps, then three more times after `pnpm add -D` of one of: React 18.2 (with its types), zustand 4.5.0, zod 4. To reproduce a row, run it in a copy of the repo so the lockfile here stays unchanged. Peers are `react >=18.2` and `zustand >=4.5`, so code must work on both React 18 and 19 and on zustand 4 and 5.
 
 ## Architecture

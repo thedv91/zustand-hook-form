@@ -1,8 +1,10 @@
 name: Publish
 
+# Publishing a GitHub release publishes the same version to npm, then fills the release
+# notes from CHANGELOG.md.
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -43,8 +45,43 @@ jobs:
             exit 1
           fi
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      # A release for a version already on npm (one published before this workflow
+      # existed) only gets its notes.
+      - name: Check npm for this version
+        id: npm
+        run: |
+          if npm view "$(node -p 'require("./package.json").name')@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
 
+      - if: steps.npm.outputs.published != 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.npm.outputs.published != 'true'
+        run: pnpm check
       # prepublishOnly would run pnpm check a second time.
-      - run: npm publish --ignore-scripts
+      - if: steps.npm.outputs.published != 'true'
+        run: npm publish --ignore-scripts
+
+  release-notes:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      # A separate job, so the one holding the npm OIDC token stays read-only.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fill release notes from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Notes written by hand when cutting the release win over the changelog.
+          if [ -n "$(gh release view "$GITHUB_REF_NAME" --json body --jq '.body // ""')" ]; then
+            echo "Release already has notes, leaving them alone."
+            exit 0
+          fi
+          awk -v heading="## ${GITHUB_REF_NAME#v}" '
+            $0 == heading || index($0, heading " ") == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
