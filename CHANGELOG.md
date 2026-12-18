@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
 - With `dirtyTracking: 'edits'`, `reset(next, { keepDirtyValues: true })` runs the deriver's edit
   rules again over the edits it keeps, so a field derived from an edit keeps following it instead
