@@ -103,7 +103,10 @@ export interface ResetOptions<M = Record<string, unknown>> {
   /**
    * Take the new baseline but keep the value of every dirty path, so a refetch does not wipe
    * edits in progress. Paths are kept by name: an array the server reordered keeps an edit at
-   * the same index, and an array the user added or removed rows in is kept whole.
+   * the same index, and an array the user added or removed rows in is kept whole. With
+   * `dirtyTracking: 'edits'` the deriver's edit rules run again over the kept edits, so the
+   * fields derived from them follow the edits, not the new baseline; a value written with
+   * `shouldDirty: false` is not dirty, so it takes the value in the new baseline.
    */
   keepDirtyValues?: boolean;
   keepErrors?: boolean;

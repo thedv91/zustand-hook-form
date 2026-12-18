@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- With `dirtyTracking: 'edits'`, `reset(next, { keepDirtyValues: true })` runs the deriver's edit
+  rules again over the edits it keeps, so a field derived from an edit keeps following it instead
+  of taking the value in `next`. Only the kept edits are dirty afterwards. A value written with
+  `shouldDirty: false` is not kept; it takes the value in `next`.
+
 ## 0.1.4
 
 - `createFormStore({ dirtyTracking: 'edits' })` marks only the paths that actions write, as

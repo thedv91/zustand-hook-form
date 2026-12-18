@@ -332,15 +332,33 @@ export function createFormState<T, M = Record<string, unknown>>(
         const state = get();
         const loaded = nextDefaults !== undefined ? load(nextDefaults) : state.defaultValues;
         const defaultValues = opts?.keepDefaultValues ? state.defaultValues : loaded;
-        const values = opts?.keepDirtyValues
-          ? applyWrites(loaded, dirtyWrites(state.dirty, state.values, state.defaultValues))
-          : loaded;
+        const carried = opts?.keepDirtyValues
+          ? dirtyWrites(state.dirty, state.values, state.defaultValues)
+          : [];
+        // Tracking edits, the fields the rules derived are not carried, so the rules run again
+        // over the carried edits on top of the new baseline.
+        const rederive = tracksEdits && deriver && carried.length > 0;
+        const values = applyWrites(
+          applyWrites(loaded, carried),
+          rederive ? deriver.onEdit(carried, loaded) : [],
+        );
+        const dirty =
+          defaultValues === values
+            ? {}
+            : tracksEdits && opts?.keepDirtyValues && !opts.keepDefaultValues
+              ? refreshDirty(
+                  {},
+                  carried.map((w) => w.path),
+                  values,
+                  defaultValues,
+                )
+              : dirtyFromDiff(values, defaultValues);
         const defaultMeta =
           opts?.defaultMeta !== undefined ? toFrozen(opts.defaultMeta) : state.defaultMeta;
         set({
           values,
           defaultValues,
-          dirty: defaultValues === values ? {} : dirtyFromDiff(values, defaultValues),
+          dirty,
           meta: defaultMeta,
           defaultMeta,
           errors: opts?.keepErrors ? state.errors : ({} as FieldErrors<T>),

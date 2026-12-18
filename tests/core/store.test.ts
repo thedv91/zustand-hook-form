@@ -601,6 +601,75 @@ describe("dirtyTracking: 'edits'", () => {
     expect(store.getState().dirty).toEqual({});
   });
 
+  it('reset with keepDirtyValues re-runs the rules over the edits it carries', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('a', 2);
+    store
+      .getState()
+      .reset(
+        { a: 1, b: 7, user: { address: { city: 'Hue' } }, items: [{ name: 'x' }] },
+        { keepDirtyValues: true },
+      );
+    const s = store.getState();
+    expect(s.values.a).toBe(2);
+    expect(s.values.b).toBe(4);
+    expect(s.values.user.address.city).toBe('Hue');
+    expect(s.defaultValues.b).toBe(7);
+    expect(s.dirty).toEqual({ a: true });
+  });
+
+  it('reset with keepDirtyValues and no edits takes the new baseline as it is', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('b', 4, { shouldDirty: false });
+    const next = { a: 1, b: 7, user: { address: { city: 'Hue' } }, items: [{ name: 'x' }] };
+    store.getState().reset(next, { keepDirtyValues: true });
+    expect(store.getState().values).toEqual(next);
+    expect(store.getState().dirty).toEqual({});
+  });
+
+  it('reset with keepDirtyValues does not keep a write the user did not make', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('a', 2);
+    store.getState().setValue('user.address.city', 'Hue', { shouldDirty: false });
+    store
+      .getState()
+      .reset(
+        { a: 1, b: 7, user: { address: { city: 'Hanoi' } }, items: [{ name: 'x' }] },
+        { keepDirtyValues: true },
+      );
+    expect(store.getState().values.user.address.city).toBe('Hanoi');
+    expect(store.getState().values.b).toBe(4);
+    expect(store.getState().dirty).toEqual({ a: true });
+  });
+
+  it('reset with keepDirtyValues carries an array the user resized whole', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('items', [{ name: 'x' }, { name: 'y' }]);
+    store
+      .getState()
+      .reset(
+        { a: 1, b: 7, user: { address: { city: 'Hanoi' } }, items: [{ name: 'z' }] },
+        { keepDirtyValues: true },
+      );
+    expect(store.getState().values.items).toEqual([{ name: 'x' }, { name: 'y' }]);
+    expect(store.getState().dirty).toEqual({ items: true });
+  });
+
+  it('reset with keepDirtyValues and keepDefaultValues counts every difference from the kept baseline', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('a', 2);
+    store
+      .getState()
+      .reset(
+        { a: 1, b: 7, user: { address: { city: 'Hue' } }, items: [{ name: 'x' }] },
+        { keepDirtyValues: true, keepDefaultValues: true },
+      );
+    const s = store.getState();
+    expect(s.defaultValues.user.address.city).toBe('Hanoi');
+    expect(s.values.b).toBe(4);
+    expect(s.dirty).toEqual({ a: true, b: true, 'user.address.city': true });
+  });
+
   it('ignores shouldDirty when the store tracks values', () => {
     const store = makeTracked('values');
     store.getState().setValue('a', 5, { shouldDirty: false });

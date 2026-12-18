@@ -86,7 +86,7 @@ subscribe the component to anything, so handlers can use it freely.
 | `setValues({ 'a': 1, 'b.c': 2 }, { meta?, derive?, shouldDirty? })` | several paths in one commit |
 | `updateValue(path, draft => { … }, opts)` | an Immer recipe on a sub-tree; untouched descendants keep their reference |
 | `replaceValues(values, { meta?, derive? })` | load a server result; `defaultValues` stays the baseline; clears errors |
-| `reset(nextDefaults?, { defaultMeta?, keepDefaultValues?, keepDirtyValues?, keepErrors?, keepTouched?, keepSubmitCount?, keepIsSubmitted? })` | new baseline (after save, another record); `keepDirtyValues` keeps the value of every dirty path, for a refetch that lands while the user edits |
+| `reset(nextDefaults?, { defaultMeta?, keepDefaultValues?, keepDirtyValues?, keepErrors?, keepTouched?, keepSubmitCount?, keepIsSubmitted? })` | new baseline (after save, another record); `keepDirtyValues` keeps the value of every dirty path, for a refetch that lands while the user edits; with `dirtyTracking: 'edits'` the edit rules re-run over the kept edits |
 | `resetField(path, { defaultValue?, keepError?, keepTouched? })` | one field back to its default, or a new default |
 | `setFieldDefault(path, value)` | fill a field that is still `undefined`, as if the defaults held it |
 | `setError(path, error)`, `setErrors(map)`, `clearErrors(path \| paths?)` | errors are flat, keyed by path: `{ 'lines.0.qty': { type, message } }` |
