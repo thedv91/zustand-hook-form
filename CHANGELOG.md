@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `createFormStore({ dirtyTracking: 'edits' })` marks only the paths that actions write, as
+  react-hook-form's `dirtyFields` does. A derived write never marks a path; it only clears a mark
+  it brings back to the default. `setValue`, `setValues` and `updateValue` take
+  `shouldDirty: false` for a write the user did not make, and compat `setValue` passes its
+  `shouldDirty` through. The default, `dirtyTracking: 'values'`, is unchanged.
+- `reset(next, { keepDirtyValues: true })` takes `next` as the new baseline and keeps the value
+  of every dirty path, as react-hook-form's option does, so a refetch that lands while the user
+  edits does not wipe the edits. An array the user added or removed rows in is kept whole. The
+  compat `reset` accepts the same option.
+
 ## 0.1.3
 
 - `useFormSelector` compares the selection field by field by default, as `useFormMeta` and

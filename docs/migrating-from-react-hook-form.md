@@ -37,12 +37,12 @@ import `react-hook-form` themselves, so keep it installed until you switch to
 
 | Topic | react-hook-form | compat |
 | --- | --- | --- |
-| `shouldDirty` | marks the field dirty only when passed | ignored: dirty always means "differs from the default" |
-| A field set by a rule or `setValue` | not dirty unless `shouldDirty` | dirty when it differs from its default |
+| `shouldDirty` | marks the field dirty only when passed | ignored by default; with `dirtyTracking: 'edits'` only `false` is read, and a write without it counts as an edit |
+| A field set by a rule or `setValue` | not dirty unless `shouldDirty` | dirty when it differs from its default; with `dirtyTracking: 'edits'`, a rule's write is never dirty |
 | `dirtyFields` for a row or object the defaults lack | marks each leaf (`items: [{ n: true }]`) | marks the row (`items: [true]`) |
 | `formState.isValid` | resolver runs eagerly to compute it | true while no error is recorded; validation runs on submit and per `mode` |
 | `isValidating`, `validatingFields`, `disabled` | tracked | always `false` / `{}` |
-| `reset(values, { keepValues, keepDirty, keepDirtyValues })` | supported | not supported; `keepDefaultValues`, `keepErrors`, `keepTouched`, `keepSubmitCount`, `keepIsSubmitted` are |
+| `reset(values, { keepValues, keepDirty, keepDirtyValues })` | supported | `keepDirtyValues` is supported, `keepValues` and `keepDirty` are not; `keepDefaultValues`, `keepErrors`, `keepTouched`, `keepSubmitCount`, `keepIsSubmitted` are too |
 | `resetField(name, { keepDirty })` | supported | not supported |
 | `unregister(name)` | removes the value | keeps the value; drops the rules, errors and DOM binding |
 | `shouldUnregister`, `delayError`, `shouldUseNativeValidation`, `disabled` form option | supported | not supported |

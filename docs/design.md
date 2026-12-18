@@ -25,6 +25,12 @@ form is dirty when the set is non-empty. The rejected alternative, "dirty once w
 reset", is cheaper but reports unsaved changes after the user types a value back, and it differs
 from react-hook-form.
 
+`dirtyTracking: 'edits'` narrows the set to the paths an action writes. A derived write can only
+clear a mark it brings back to the default, never add one, which is how react-hook-form's
+`dirtyFields` treats writes without `shouldDirty`. It exists for derivers that rewrite loaded
+values: a rule that recomputes a rounded server value or picks a fresher exchange rate would
+otherwise leave the form dirty after the user types every edit back.
+
 ## Derivations run inside the write
 
 `FormDeriver` is the seam: the store asks it for derived writes on every value write and commits

@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { createFormStore } from '../../src';
+import { createFormStore, isFormDirty, type FormDeriver } from '../../src';
 
 interface Shape {
   a: number;
@@ -259,7 +259,7 @@ describe('form store', () => {
       .getState()
       .replaceValues(
         { a: 1, b: 2, user: { address: { city: 'X' } }, items: [] },
-        { meta: (m) => ({ ...m, lastSync: 1234 }) }
+        { meta: (m) => ({ ...m, lastSync: 1234 }) },
       );
     expect(store.getState().meta).toEqual({ hint: '', lastSync: 1234 });
   });
@@ -334,7 +334,7 @@ describe('form store', () => {
       .getState()
       .setValues(
         { a: 1, b: 2 },
-        { meta: (m) => ({ src: { a: 'cascade', b: 'cascade', ...m.src } }) }
+        { meta: (m) => ({ src: { a: 'cascade', b: 'cascade', ...m.src } }) },
       );
     expect(store.getState().values.a).toBe(1);
     expect(store.getState().values.b).toBe(2);
@@ -372,7 +372,7 @@ describe('form store', () => {
       .getState()
       .reset(
         { a: 9, b: 9, user: { address: { city: 'X' } }, items: [] },
-        { defaultMeta: { hint: 'fresh' } }
+        { defaultMeta: { hint: 'fresh' } },
       );
     const s = store.getState();
     expect(s.defaultValues.a).toBe(9);
@@ -431,11 +431,83 @@ describe('form store', () => {
       .getState()
       .reset(
         { a: 3, b: 0, user: { address: { city: 'Hanoi' } }, items: [{ name: 'x' }] },
-        { keepDefaultValues: true }
+        { keepDefaultValues: true },
       );
     expect(store.getState().values.a).toBe(3);
     expect(store.getState().defaultValues.a).toBe(0);
     expect(store.getState().dirty).toEqual({ a: true });
+  });
+
+  it('reset with keepDirtyValues takes the new baseline and keeps the edited fields', () => {
+    const store = makeStore();
+    store.getState().setValue('a', 5);
+    store.getState().setValue('user.address.city', 'Hue');
+    store
+      .getState()
+      .reset(
+        { a: 1, b: 2, user: { address: { city: 'Danang' } }, items: [{ name: 'y' }] },
+        { keepDirtyValues: true },
+      );
+    const s = store.getState();
+    expect(s.defaultValues).toEqual({
+      a: 1,
+      b: 2,
+      user: { address: { city: 'Danang' } },
+      items: [{ name: 'y' }],
+    });
+    expect(s.values).toEqual({
+      a: 5,
+      b: 2,
+      user: { address: { city: 'Hue' } },
+      items: [{ name: 'y' }],
+    });
+    expect(s.dirty).toEqual({ a: true, 'user.address.city': true });
+  });
+
+  it('reset with keepDirtyValues drops an edit the new baseline already holds', () => {
+    const store = makeStore();
+    store.getState().setValue('a', 5);
+    store
+      .getState()
+      .reset(
+        { a: 5, b: 0, user: { address: { city: 'Hanoi' } }, items: [{ name: 'x' }] },
+        { keepDirtyValues: true },
+      );
+    expect(store.getState().values.a).toBe(5);
+    expect(store.getState().dirty).toEqual({});
+  });
+
+  it('reset with keepDirtyValues keeps a row the user removed out of the new baseline', () => {
+    const store = makeStore();
+    store.getState().setValue('items', []);
+    store
+      .getState()
+      .reset(
+        { a: 1, b: 0, user: { address: { city: 'Hanoi' } }, items: [{ name: 'y' }] },
+        { keepDirtyValues: true },
+      );
+    expect(store.getState().values.items).toEqual([]);
+    expect(store.getState().values.a).toBe(1);
+    store
+      .getState()
+      .reset(
+        { a: 2, b: 0, user: { address: { city: 'Hanoi' } }, items: [{ name: 'z' }] },
+        { keepDirtyValues: true },
+      );
+    expect(store.getState().values.items).toEqual([]);
+    expect(store.getState().values.a).toBe(2);
+  });
+
+  it('reset with keepDirtyValues keeps a row the user added', () => {
+    const store = makeStore();
+    store.getState().setValue('items', [{ name: 'x' }, { name: 'z' }]);
+    store
+      .getState()
+      .reset(
+        { a: 0, b: 0, user: { address: { city: 'Hanoi' } }, items: [{ name: 'y' }] },
+        { keepDirtyValues: true },
+      );
+    expect(store.getState().values.items).toEqual([{ name: 'x' }, { name: 'z' }]);
   });
 
   it('clearErrors(path) clears the errors at and below the path only', () => {
@@ -455,5 +527,83 @@ describe('form store', () => {
     store.getState().endSubmit(token, { successful: true });
     expect(store.getState().isSubmitted).toBe(true);
     expect(store.getState().isSubmitSuccessful).toBe(true);
+  });
+});
+
+describe("dirtyTracking: 'edits'", () => {
+  // b follows a; the loaded b (7) is not what the rule computes, as with a server rounding.
+  const doubleA: FormDeriver<Shape> = {
+    onEdit: (edits) => {
+      const a = edits.find((e) => e.path === 'a');
+      return a ? [{ path: 'b', value: (a.value as number) * 2 }] : [];
+    },
+    onNotify: () => [],
+    onLoad: () => [],
+  };
+  const makeTracked = (dirtyTracking: 'values' | 'edits') =>
+    makeStore({
+      defaultValues: { a: 1, b: 7, user: { address: { city: 'Hanoi' } }, items: [{ name: 'x' }] },
+      deriver: doubleA,
+      dirtyTracking,
+    });
+
+  it('marks the edit but not the field the deriver wrote', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('a', 2);
+    expect(store.getState().values.b).toBe(4);
+    expect(store.getState().dirty).toEqual({ a: true });
+  });
+
+  it('is clean when the edit is typed back, though the derived field kept its new value', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('a', 2);
+    store.getState().setValue('a', 1);
+    expect(store.getState().values.b).toBe(2);
+    expect(isFormDirty(store.getState())).toBe(false);
+  });
+
+  it('tracking values keeps the form dirty in the same case', () => {
+    const store = makeTracked('values');
+    store.getState().setValue('a', 2);
+    store.getState().setValue('a', 1);
+    expect(store.getState().dirty).toEqual({ b: true });
+  });
+
+  it('drops the mark of an edited field that a derived write brings back to its default', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('b', 3);
+    store.getState().setValue('a', 3.5);
+    expect(store.getState().values.b).toBe(7);
+    expect(store.getState().dirty).toEqual({ a: true });
+  });
+
+  it('keeps a write with shouldDirty false out of the dirty set', () => {
+    const store = makeTracked('edits');
+    store.getState().setValues({ user: { address: { city: 'Hue' } } }, { shouldDirty: false });
+    store.getState().setValue('items.0.name', 'y', { shouldDirty: false });
+    expect(store.getState().dirty).toEqual({});
+  });
+
+  it('lets a write with shouldDirty false clear a mark it brings back to the default', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('user.address.city', 'Hue');
+    store.getState().setValue('user', { address: { city: 'Hanoi' } }, { shouldDirty: false });
+    expect(store.getState().dirty).toEqual({});
+  });
+
+  it('replaceValues only settles the marks of earlier edits', () => {
+    const store = makeTracked('edits');
+    store.getState().setValue('a', 2);
+    const server = { ...store.getState().values, b: 100, items: [{ name: 'z' }] };
+    store.getState().replaceValues(server);
+    expect(store.getState().dirty).toEqual({ a: true });
+    store.getState().replaceValues({ ...server, a: 1 });
+    expect(store.getState().dirty).toEqual({});
+  });
+
+  it('ignores shouldDirty when the store tracks values', () => {
+    const store = makeTracked('values');
+    store.getState().setValue('a', 5, { shouldDirty: false });
+    expect(store.getState().dirty).toEqual({ a: true, b: true });
   });
 });

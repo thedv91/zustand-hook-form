@@ -319,7 +319,10 @@ export function createControl<T extends FieldValues, M>(
     }) as UseFormMethods<T, M>['getValues'],
 
     setValue: (name, value, options) => {
-      store.getState().setValue(name, value, { shouldTouch: options?.shouldTouch });
+      store.getState().setValue(name, value, {
+        shouldTouch: options?.shouldTouch,
+        shouldDirty: options?.shouldDirty,
+      });
       if (options?.shouldValidate) void revalidate(name);
     },
 

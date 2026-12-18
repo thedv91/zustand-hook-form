@@ -50,7 +50,10 @@ export interface FormStoreState<T, M = Record<string, unknown>> {
   defaultValues: T;
   errors: FieldErrors<T>;
   touched: PathSet;
-  /** Written paths whose value differs from `defaultValues`; empty means the form is clean. */
+  /**
+   * Written paths whose value differs from `defaultValues`; empty means the form is clean. With
+   * `dirtyTracking: 'edits'`, only paths written as edits are marked.
+   */
   dirty: PathSet;
   meta: M;
   defaultMeta: M;
@@ -62,6 +65,12 @@ export interface FormStoreState<T, M = Record<string, unknown>> {
 
 export interface SetValueOptions<M = Record<string, unknown>> {
   shouldTouch?: boolean;
+  /**
+   * With `dirtyTracking: 'edits'`, `false` keeps the write out of the dirty set: a value fetched
+   * for the user's pick, a refresh from the server. It can still clear a mark it writes back to
+   * the default. Ignored when the store tracks values.
+   */
+  shouldDirty?: boolean;
   meta?: MetaUpdater<M>;
   derive?: DeriveMode;
 }
@@ -77,6 +86,8 @@ export interface UpdateValueOptions<M = Record<string, unknown>> extends SetValu
 export interface SetValuesOptions<M = Record<string, unknown>> {
   meta?: MetaUpdater<M>;
   derive?: DeriveMode;
+  /** See `SetValueOptions.shouldDirty`. */
+  shouldDirty?: boolean;
 }
 
 export interface ReplaceValuesOptions<M = Record<string, unknown>> {
@@ -89,6 +100,12 @@ export interface ResetOptions<M = Record<string, unknown>> {
   defaultMeta?: M;
   /** Load the values but keep the current baseline, so differences count as dirty. */
   keepDefaultValues?: boolean;
+  /**
+   * Take the new baseline but keep the value of every dirty path, so a refetch does not wipe
+   * edits in progress. Paths are kept by name: an array the server reordered keeps an edit at
+   * the same index, and an array the user added or removed rows in is kept whole.
+   */
+  keepDirtyValues?: boolean;
   keepErrors?: boolean;
   keepTouched?: boolean;
   keepSubmitCount?: boolean;
@@ -161,8 +178,18 @@ export interface FormActions<T, M = Record<string, unknown>> {
 
 export type FormStore<T, M = Record<string, unknown>> = FormStoreState<T, M> & FormActions<T, M>;
 
+/**
+ * What makes a path dirty. `values`: any write that leaves it different from `defaultValues`.
+ * `edits`: only an edit that does, as react-hook-form's `dirtyFields` with `shouldDirty` edits;
+ * a derived write never marks a path, so an edit typed back to its default leaves the form clean
+ * even when the deriver rewrote other fields on the way.
+ */
+export type DirtyTracking = 'values' | 'edits';
+
 export interface FormStoreOptions<T, M = Record<string, unknown>> {
   defaultValues: T;
   defaultMeta?: M;
   deriver?: FormDeriver<T>;
+  /** Default `values`. */
+  dirtyTracking?: DirtyTracking;
 }

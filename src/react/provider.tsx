@@ -5,7 +5,13 @@ import type { FormStoreOptions } from '../core/types';
 
 export type FormProviderProps<T, M = Record<string, unknown>> = (
   | (FormStoreOptions<T, M> & { store?: never })
-  | { store: FormStoreApi<T, M>; defaultValues?: never; defaultMeta?: never; deriver?: never }
+  | {
+      store: FormStoreApi<T, M>;
+      defaultValues?: never;
+      defaultMeta?: never;
+      deriver?: never;
+      dirtyTracking?: never;
+    }
 ) & { children?: React.ReactNode };
 
 /**
@@ -17,7 +23,7 @@ export type FormProviderProps<T, M = Record<string, unknown>> = (
  */
 export function FormProvider<T, M = Record<string, unknown>>(props: FormProviderProps<T, M>) {
   const [ownStore] = useState(() =>
-    props.store ? null : createFormStore<T, M>(props as FormStoreOptions<T, M>)
+    props.store ? null : createFormStore<T, M>(props as FormStoreOptions<T, M>),
   );
   const store = props.store ?? ownStore!;
   return <FormStoreContext.Provider value={store}>{props.children}</FormStoreContext.Provider>;

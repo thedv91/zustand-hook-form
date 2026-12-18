@@ -23,15 +23,18 @@ Do the steps in order and run the form's tests after each one, so a failure poin
    installed until every resolver uses `zustand-hook-form/zod`.
 
 2. **Check the differences that apply.** The ones that change behaviour most often:
-   - `shouldDirty` is ignored; dirty always means "differs from the default". A field written by
-     code is dirty when it differs. Code that relied on programmatic writes staying clean must
-     write the value into the defaults instead (`reset`, `resetField(path, { defaultValue })`).
+   - `shouldDirty` is ignored by default; dirty means "differs from the default". A field written
+     by code is dirty when it differs. Code that relied on programmatic writes staying clean
+     either writes the value into the defaults (`reset`, `resetField(path, { defaultValue })`)
+     or creates the store with `dirtyTracking: 'edits'`, where a rule's write is never dirty and
+     `setValue(path, value, { shouldDirty: false })` keeps a programmatic write clean. Compat
+     `useForm` takes no such option; pass `store` built by `createFormStore`.
    - `formState.isValid` is true while no error is recorded. Validation runs on submit and, per
      `mode`, for the field that changed; nothing validates the whole form eagerly, so a required
      field nobody touched leaves `isValid` true. A submit button disabled on `!isValid` needs a
      whole-form `trigger()` (no argument) after the values load; otherwise keep it enabled and
      let submit show the errors.
-   - `reset` does not support `keepValues`, `keepDirty`, `keepDirtyValues`. To load a
+   - `reset` does not support `keepValues` or `keepDirty`; `keepDirtyValues` works. To load a
      server result without moving the baseline, use `control.store.getState().replaceValues(next)`.
    - `unregister(name)` keeps the value; `shouldUnregister` is not supported.
    - Unmounted `register` and `Controller` fields are not validated, as in react-hook-form.

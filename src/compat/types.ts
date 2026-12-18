@@ -109,6 +109,7 @@ export type Resolver<T = FieldValues, TContext = unknown> = {
 
 export interface KeepStateOptions {
   keepDefaultValues?: boolean;
+  keepDirtyValues?: boolean;
   keepErrors?: boolean;
   keepTouched?: boolean;
   keepSubmitCount?: boolean;

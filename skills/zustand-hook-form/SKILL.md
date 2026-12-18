@@ -62,8 +62,10 @@ each in code you write or review.
 5. **Batch related writes.** `setValues({ a, b, c })` is one commit and one render per reader;
    three `setValue` calls are three.
 6. **Dirty means "differs from the default", compared deeply.** Typing a value back makes the
-   field clean, a field set by a rule or `setValue` is dirty when it differs, and compat's
-   `shouldDirty` is ignored. Do not add flags to work around this; it is the intended behaviour.
+   field clean, and a field set by a rule or `setValue` is dirty when it differs. When the
+   deriver can rewrite loaded values (a server that rounds, a fresher rate), create the store
+   with `dirtyTracking: 'edits'`: only the paths actions write are marked, and a write the user
+   did not make passes `shouldDirty: false`. Do not add other flags around dirty.
 7. **Values are frozen.** Plain objects and arrays from `defaultValues` are copied and frozen;
    class instances (dayjs, File, Map) are kept by reference. Mutating a value read from the store
    throws in strict mode; write a new value through an action or use `updateValue` with a recipe.

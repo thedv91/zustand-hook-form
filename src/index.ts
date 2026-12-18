@@ -25,6 +25,7 @@ export type { FieldPath, FieldValue } from './core/paths';
 export type { FormStoreApi, FormStateCreator, FormStoreEnhancer } from './core/store';
 export type {
   DeriveMode,
+  DirtyTracking,
   FieldError,
   FieldErrors,
   FieldState,

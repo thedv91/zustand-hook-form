@@ -28,6 +28,7 @@ export type FormStoreApi<T, M = Record<string, unknown>> = StoreApi<FormStore<T,
 
 interface CommitOptions<T, M> {
   derive?: DeriveMode;
+  shouldDirty?: boolean;
   touch?: ReadonlyArray<string>;
   meta?: MetaUpdater<M>;
   defaultValues?: T;
@@ -74,6 +75,59 @@ function refreshDirty(
     const marked = (next ?? dirty)[path] === true;
     if (differs && !marked) mutable()[path] = true;
     if (!differs && marked) delete mutable()[path];
+  }
+  return next ?? dirty;
+}
+
+/**
+ * The writes that carry each dirty path's value onto a new baseline. A row added or removed
+ * shows up as an index path, so the array whose length changed is carried whole.
+ */
+function dirtyWrites(dirty: PathSet, values: unknown, defaults: unknown): FieldWrite[] {
+  const paths = new Set(
+    Object.keys(dirty).map((path) => resizedArrayAbove(path, values, defaults) ?? path),
+  );
+  return [...paths]
+    .filter(
+      (path) => ![...paths].some((other) => other !== path && isSelfOrDescendant(path, other)),
+    )
+    .map((path) => ({ path, value: getAtPath(values, path) }));
+}
+
+function resizedArrayAbove(path: string, values: unknown, defaults: unknown): string | undefined {
+  const segments = path.split('.');
+  for (let i = 1; i < segments.length; i++) {
+    const prefix = segments.slice(0, i).join('.');
+    const current = getAtPath(values, prefix);
+    const baseline = getAtPath(defaults, prefix);
+    if (
+      Array.isArray(current) &&
+      (!Array.isArray(baseline) || current.length !== baseline.length)
+    ) {
+      return prefix;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Drops the marks that the written paths brought back to their default, and adds none. A mark
+ * on, above or below a written path is checked against the new values.
+ */
+function recheckDirty(
+  dirty: PathSet,
+  written: ReadonlyArray<string>,
+  values: unknown,
+  defaults: unknown,
+): PathSet {
+  let next: PathSet | null = null;
+  for (const key of Object.keys(dirty)) {
+    const overlaps = written.some(
+      (path) => isSelfOrDescendant(key, path) || isSelfOrDescendant(path, key),
+    );
+    if (overlaps && deepEqual(getAtPath(values, key), getAtPath(defaults, key))) {
+      delete (next ??= { ...dirty })[key];
+    }
   }
   return next ?? dirty;
 }
@@ -134,6 +188,25 @@ export function createFormState<T, M = Record<string, unknown>>(
   options: FormStoreOptions<T, M>,
 ): FormStateCreator<T, M> {
   const { deriver } = options;
+  const tracksEdits = options.dirtyTracking === 'edits';
+
+  // Tracking values, every write counts. Tracking edits, only an edit the caller did not mark
+  // `shouldDirty: false` can add a mark; derived writes can only clear one.
+  const nextDirty = (
+    dirty: PathSet,
+    editPaths: string[],
+    derivedPaths: string[],
+    values: unknown,
+    defaults: unknown,
+    shouldDirty: boolean | undefined,
+  ): PathSet => {
+    if (!tracksEdits) return refreshDirty(dirty, [...editPaths, ...derivedPaths], values, defaults);
+    if (shouldDirty === false) {
+      return recheckDirty(dirty, [...editPaths, ...derivedPaths], values, defaults);
+    }
+    const marked = refreshDirty(dirty, editPaths, values, defaults);
+    return recheckDirty(marked, derivedPaths, values, defaults);
+  };
 
   const load = (input: T): T => {
     const frozen = toFrozen(input);
@@ -169,8 +242,14 @@ export function createFormState<T, M = Record<string, unknown>>(
       if (defaultValues !== state.defaultValues) patch.defaultValues = defaultValues;
       if (values !== state.values || defaultValues !== state.defaultValues) {
         patch.values = values;
-        const written = [...edits, ...derived].map((w) => w.path);
-        const dirty = refreshDirty(state.dirty, written, values, defaultValues);
+        const dirty = nextDirty(
+          state.dirty,
+          edits.map((w) => w.path),
+          derived.map((w) => w.path),
+          values,
+          defaultValues,
+          opts.shouldDirty,
+        );
         if (dirty !== state.dirty) patch.dirty = dirty;
       }
       if (opts.touch?.some((p) => state.touched[p] !== true)) {
@@ -192,6 +271,7 @@ export function createFormState<T, M = Record<string, unknown>>(
       setValue: (path, value, opts) =>
         commit([{ path, value }], {
           derive: opts?.derive,
+          shouldDirty: opts?.shouldDirty,
           touch: opts?.shouldTouch ? [path] : undefined,
           meta: opts?.meta,
         }),
@@ -199,7 +279,7 @@ export function createFormState<T, M = Record<string, unknown>>(
       setValues: (partial, opts) => {
         const edits = Object.entries(partial).map(([path, value]) => ({ path, value }));
         if (edits.length === 0 && !opts?.meta) return;
-        commit(edits, { derive: opts?.derive, meta: opts?.meta });
+        commit(edits, { derive: opts?.derive, shouldDirty: opts?.shouldDirty, meta: opts?.meta });
       },
 
       updateValue: (path, recipe, opts) => {
@@ -212,6 +292,7 @@ export function createFormState<T, M = Record<string, unknown>>(
         const rows = opts?.rows;
         commit([{ path, value: next }], {
           derive: opts?.derive,
+          shouldDirty: opts?.shouldDirty,
           touch: opts?.shouldTouch ? [path] : undefined,
           meta: opts?.meta,
           extra: rows
@@ -232,10 +313,13 @@ export function createFormState<T, M = Record<string, unknown>>(
         const frozen = toFrozen(newValues);
         const values =
           deriver && opts?.derive !== false ? applyWrites(frozen, deriver.onLoad(frozen)) : frozen;
-        const { defaultValues, defaultMeta } = get();
+        const { defaultValues, defaultMeta, dirty } = get();
         set({
           values,
-          dirty: dirtyFromDiff(values, defaultValues),
+          // A server result is not an edit: it can only settle the marks the user's edits left.
+          dirty: tracksEdits
+            ? recheckDirty(dirty, Object.keys(dirty), values, defaultValues)
+            : dirtyFromDiff(values, defaultValues),
           errors: {} as FieldErrors<T>,
           // The token bump cancels a submit in flight, so its endSubmit never runs.
           isSubmitting: false,
@@ -248,12 +332,15 @@ export function createFormState<T, M = Record<string, unknown>>(
         const state = get();
         const loaded = nextDefaults !== undefined ? load(nextDefaults) : state.defaultValues;
         const defaultValues = opts?.keepDefaultValues ? state.defaultValues : loaded;
+        const values = opts?.keepDirtyValues
+          ? applyWrites(loaded, dirtyWrites(state.dirty, state.values, state.defaultValues))
+          : loaded;
         const defaultMeta =
           opts?.defaultMeta !== undefined ? toFrozen(opts.defaultMeta) : state.defaultMeta;
         set({
-          values: loaded,
+          values,
           defaultValues,
-          dirty: defaultValues === loaded ? {} : dirtyFromDiff(loaded, defaultValues),
+          dirty: defaultValues === values ? {} : dirtyFromDiff(values, defaultValues),
           meta: defaultMeta,
           defaultMeta,
           errors: opts?.keepErrors ? state.errors : ({} as FieldErrors<T>),

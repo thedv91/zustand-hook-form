@@ -82,11 +82,11 @@ subscribe the component to anything, so handlers can use it freely.
 
 | Action | Use it for |
 | --- | --- |
-| `setValue(path, value, { shouldTouch?, meta?, derive? })` | one field |
-| `setValues({ 'a': 1, 'b.c': 2 }, { meta?, derive? })` | several paths in one commit |
+| `setValue(path, value, { shouldTouch?, shouldDirty?, meta?, derive? })` | one field; `shouldDirty: false` matters only with `dirtyTracking: 'edits'` |
+| `setValues({ 'a': 1, 'b.c': 2 }, { meta?, derive?, shouldDirty? })` | several paths in one commit |
 | `updateValue(path, draft => { … }, opts)` | an Immer recipe on a sub-tree; untouched descendants keep their reference |
 | `replaceValues(values, { meta?, derive? })` | load a server result; `defaultValues` stays the baseline; clears errors |
-| `reset(nextDefaults?, { defaultMeta?, keepDefaultValues?, keepErrors?, keepTouched?, keepSubmitCount?, keepIsSubmitted? })` | new baseline (after save, another record) |
+| `reset(nextDefaults?, { defaultMeta?, keepDefaultValues?, keepDirtyValues?, keepErrors?, keepTouched?, keepSubmitCount?, keepIsSubmitted? })` | new baseline (after save, another record); `keepDirtyValues` keeps the value of every dirty path, for a refetch that lands while the user edits |
 | `resetField(path, { defaultValue?, keepError?, keepTouched? })` | one field back to its default, or a new default |
 | `setFieldDefault(path, value)` | fill a field that is still `undefined`, as if the defaults held it |
 | `setError(path, error)`, `setErrors(map)`, `clearErrors(path \| paths?)` | errors are flat, keyed by path: `{ 'lines.0.qty': { type, message } }` |
@@ -157,10 +157,14 @@ root when several components read it.
 
 ## A store outside the tree, middleware, slices
 
-- `createFormStore<T, M>({ defaultValues, defaultMeta?, deriver? })` returns a vanilla Zustand
+- `createFormStore<T, M>({ defaultValues, defaultMeta?, deriver?, dirtyTracking? })` returns a vanilla Zustand
   store. Use it when the draft outlives the form component or is read elsewhere (a map, a side
   panel, another route). Pass it to `<FormProvider store>`, `useForm({ store })` or
   `bindFormHooks(store)`; read it outside React with `store.getState()` and `store.subscribe`.
+- `dirtyTracking: 'edits'` marks only the paths an action writes, never the ones the deriver
+  writes, as react-hook-form's `dirtyFields` does. Use it when the deriver can rewrite loaded
+  values (rounding, a fresher rate), so an edit typed back still leaves the form clean. A write
+  the user did not make (a value fetched for their pick, a refresh) passes `shouldDirty: false`.
 - Middleware: `createFormStore(options, (creator) => devtools(creator, { name: 'order' }))`.
   With `persist`, persist `values`, `defaultValues` and `dirty` together (`partialize`), or the
   restored form reports wrong dirty state. Rehydration and devtools time travel write through
