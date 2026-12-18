@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - `createFormStore({ dirtyTracking: 'edits' })` marks only the paths that actions write, as
   react-hook-form's `dirtyFields` does. A derived write never marks a path; it only clears a mark
