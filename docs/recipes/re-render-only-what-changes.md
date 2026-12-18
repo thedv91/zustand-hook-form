@@ -32,22 +32,22 @@ import { FormProvider, createTypedFormHooks } from 'zustand-hook-form';
 type Line = { product: string; qty: number };
 type Order = { customer: string; lines: Line[] };
 
-const orderForm = createTypedFormHooks<Order>();
+const { useController, useFieldArray, useFormSelector } = createTypedFormHooks<Order>();
 
 export function CustomerInput() {
-  const { value, onChange } = orderForm.useController('customer');
+  const { value, onChange } = useController('customer');
   return <input aria-label="customer" value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
 // Selects one number: editing a quantity changes the lines, not their count, so this skips.
 export function LineCount() {
-  const count = orderForm.useFormSelector((s) => s.values.lines.length);
+  const count = useFormSelector((s) => s.values.lines.length);
   return <p>{count} lines</p>;
 }
 
 // Each row reads its own paths; memo keeps the other rows still while one is edited.
 const LineRow = memo(function LineRow({ index }: { index: number }) {
-  const { value, onChange } = orderForm.useController(`lines.${index}.qty`);
+  const { value, onChange } = useController(`lines.${index}.qty`);
   return (
     <input
       aria-label={`qty ${index}`}
@@ -58,7 +58,7 @@ const LineRow = memo(function LineRow({ index }: { index: number }) {
 });
 
 export function Lines() {
-  const { fields } = orderForm.useFieldArray('lines');
+  const { fields } = useFieldArray('lines');
   return fields.map((field, index) => <LineRow key={field.id} index={index} />);
 }
 

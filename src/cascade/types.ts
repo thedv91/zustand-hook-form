@@ -4,7 +4,7 @@ export type Patch = Record<string, unknown>;
 
 /**
  * Autocomplete-friendly path type for `deps` / `writes`. Suggests top-level keys
- * of `S` while still accepting dotted paths (`'commission.businessPartnerId'`).
+ * of `S` while still accepting dotted paths (`'address.city'`).
  */
 export type DepPath<S> = (keyof S & string) | (string & {});
 
@@ -61,8 +61,8 @@ export type RuleOptions<S = unknown> = {
   name: string;
   /**
    * Paths the rule reads. It runs when one of them (or an ancestor/descendant)
-   * changed in the dispatch. Declare arrays at the parent: `'commissions'`
-   * covers every `commissions.N.*` edit.
+   * changed in the dispatch. Declare arrays at the parent: `'lines'`
+   * covers every `lines.N.*` edit.
    */
   deps: ReadonlyArray<DepPath<S>>;
   /**

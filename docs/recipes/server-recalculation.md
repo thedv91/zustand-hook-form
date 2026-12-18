@@ -18,13 +18,13 @@ A plain `reset(result)` moves the dirty baseline, so the unsaved-changes guard g
 ```tsx
 import { createTypedFormHooks } from 'zustand-hook-form';
 
-type Estimate = { quantity: number; rate: number; days: number; total: number; remarks: string };
-type EstimateMeta = { calculating: boolean };
+type Rental = { quantity: number; rate: number; days: number; total: number; notes: string };
+type RentalMeta = { calculating: boolean };
 
-const estimateForm = createTypedFormHooks<Estimate, EstimateMeta>();
+const { useFormApi } = createTypedFormHooks<Rental, RentalMeta>();
 
-export function useRecalculate(calculate: (input: Estimate) => Promise<Estimate>) {
-  const api = estimateForm.useFormApi();
+export function useRecalculate(calculate: (input: Rental) => Promise<Rental>) {
+  const api = useFormApi();
   return async () => {
     const sent = api.getValues();
     api.setMeta((m) => ({ ...m, calculating: true }));
@@ -53,9 +53,9 @@ export function useRecalculate(calculate: (input: Estimate) => Promise<Estimate>
 - `replaceValues` also clears the errors, runs the `runOnLoad` rules on the result, restores
   `defaultMeta`, and makes a submit in flight stale.
 - Dropping a result is right only when the edit starts a request of its own. A field the
-  calculation ignores (remarks, say) does not, so a result dropped for it never arrives. Compare
+  calculation ignores (notes, say) does not, so a result dropped for it never arrives. Compare
   only the fields the calculation reads, or keep the user's ignored fields when writing:
-  `api.replaceValues({ ...result, remarks: api.getValues().remarks })`.
+  `api.replaceValues({ ...result, notes: api.getValues().notes })`.
 - `calculating` is one flag. When two calculations overlap, the first to finish clears it while the
   other still runs; count the requests in flight instead if Calculate can be pressed again.
 - `replaceValues` restores `defaultMeta`. Pass the `meta` option for UI state that should survive

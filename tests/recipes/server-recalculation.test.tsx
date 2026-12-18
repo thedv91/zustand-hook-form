@@ -4,13 +4,13 @@ import { FormProvider, createFormStore } from 'zustand-hook-form';
 // recipe:start (docs/recipes/server-recalculation.md shows this block; tests/recipes/docs-match.test.ts keeps them equal)
 import { createTypedFormHooks } from 'zustand-hook-form';
 
-type Estimate = { quantity: number; rate: number; days: number; total: number; remarks: string };
-type EstimateMeta = { calculating: boolean };
+type Rental = { quantity: number; rate: number; days: number; total: number; notes: string };
+type RentalMeta = { calculating: boolean };
 
-const estimateForm = createTypedFormHooks<Estimate, EstimateMeta>();
+const { useFormApi } = createTypedFormHooks<Rental, RentalMeta>();
 
-export function useRecalculate(calculate: (input: Estimate) => Promise<Estimate>) {
-  const api = estimateForm.useFormApi();
+export function useRecalculate(calculate: (input: Rental) => Promise<Rental>) {
+  const api = useFormApi();
   return async () => {
     const sent = api.getValues();
     api.setMeta((m) => ({ ...m, calculating: true }));
@@ -28,21 +28,21 @@ export function useRecalculate(calculate: (input: Estimate) => Promise<Estimate>
 // recipe:end
 
 describe('recipe: server recalculation', () => {
-  type Estimate = { quantity: number; rate: number; days: number; total: number; remarks: string };
-  const saved: Estimate = { quantity: 10, rate: 5, days: 2, total: 50, remarks: '' };
+  type Rental = { quantity: number; rate: number; days: number; total: number; notes: string };
+  const saved: Rental = { quantity: 10, rate: 5, days: 2, total: 50, notes: '' };
 
   function setup() {
-    const store = createFormStore<Estimate, { calculating: boolean }>({
+    const store = createFormStore<Rental, { calculating: boolean }>({
       defaultValues: saved,
       defaultMeta: { calculating: false },
     });
-    let answer!: (result: Estimate) => void;
-    const calculate = vi.fn(() => new Promise<Estimate>((resolve) => (answer = resolve)));
+    let answer!: (result: Rental) => void;
+    const calculate = vi.fn(() => new Promise<Rental>((resolve) => (answer = resolve)));
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <FormProvider store={store}>{children}</FormProvider>
     );
     const { result } = renderHook(() => useRecalculate(calculate), { wrapper });
-    return { store, calculate, recalculate: result.current, answer: (r: Estimate) => answer(r) };
+    return { store, calculate, recalculate: result.current, answer: (r: Rental) => answer(r) };
   }
 
   it('writes the result over the form and keeps the saved baseline', async () => {
@@ -60,7 +60,7 @@ describe('recipe: server recalculation', () => {
       rate: 5,
       days: 3,
       total: 100,
-      remarks: '',
+      notes: '',
     });
     expect(store.getState().defaultValues).toEqual(saved);
     expect(store.getState().dirty).toEqual({ quantity: true, days: true, total: true });

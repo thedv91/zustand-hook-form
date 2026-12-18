@@ -12,11 +12,11 @@ export type BookingServer = {
   save: (booking: Booking) => Promise<Booking>;
 };
 
-const bookingForm = createTypedFormHooks<Booking>();
+const { useFormApi, useFormSubmit } = createTypedFormHooks<Booking>();
 
 export function useSaveBooking(server: BookingServer) {
-  const api = bookingForm.useFormApi();
-  return bookingForm.useFormSubmit({
+  const api = useFormApi();
+  return useFormSubmit({
     // A reset or a reload while this runs makes the submit stale: its errors are not written
     // and onValid does not run.
     resolver: async (values) => {

@@ -5,27 +5,27 @@ import { cascade, createRule } from 'zustand-hook-form/cascade';
 // recipe:start (docs/recipes/batch-writes.md shows this block; tests/recipes/docs-match.test.ts keeps them equal)
 import { createTypedFormHooks } from 'zustand-hook-form';
 
-type Partner = { id: string; name: string; street: string; city: string };
+type Customer = { id: string; name: string; street: string; city: string };
 type Line = { position: number; product: string };
 type Booking = {
-  partnerId: string;
-  partnerName: string;
+  customerId: string;
+  customerName: string;
   address: { street: string; city: string };
   lines: Line[];
 };
 
-const bookingForm = createTypedFormHooks<Booking>();
+const { useFormApi } = createTypedFormHooks<Booking>();
 
 export function useBookingActions() {
-  const api = bookingForm.useFormApi();
+  const api = useFormApi();
   return {
     // One commit: every subscriber hears once, and the rules run once over all four fields.
-    pickPartner: (partner: Partner) =>
+    pickCustomer: (customer: Customer) =>
       api.setValues({
-        partnerId: partner.id,
-        partnerName: partner.name,
-        'address.street': partner.street,
-        'address.city': partner.city,
+        customerId: customer.id,
+        customerName: customer.name,
+        'address.street': customer.street,
+        'address.city': customer.city,
       }),
     // An Immer recipe on one sub-tree: rows keep their objects, so memoized rows skip rendering.
     sortLines: () =>
@@ -38,14 +38,14 @@ export function useBookingActions() {
 
 describe('recipe: several fields in one write', () => {
   type Booking = {
-    partnerId: string;
-    partnerName: string;
+    customerId: string;
+    customerName: string;
     address: { street: string; city: string };
     lines: { position: number; product: string }[];
   };
   const empty: Booking = {
-    partnerId: '',
-    partnerName: '',
+    customerId: '',
+    customerName: '',
     address: { street: '', city: '' },
     lines: [
       { position: 2, product: 'pipes' },
@@ -57,8 +57,8 @@ describe('recipe: several fields in one write', () => {
     const ruleRuns = vi.fn();
     const label = createRule<Booking>({
       name: 'label',
-      deps: ['partnerName', 'address'],
-      writes: ['partnerId'],
+      deps: ['customerName', 'address'],
+      writes: ['customerId'],
       compute: () => void ruleRuns(),
     });
     const store = createFormStore<Booking>({ defaultValues: empty, deriver: cascade([label]) });
@@ -69,14 +69,16 @@ describe('recipe: several fields in one write', () => {
     return { store, ruleRuns, actions: result.current };
   }
 
-  it('picking a partner is one store update and one rule run', () => {
+  it('picking a customer is one store update and one rule run', () => {
     const { store, ruleRuns, actions } = setup();
     const listener = vi.fn();
     store.subscribe(listener);
-    act(() => actions.pickPartner({ id: 'p1', name: 'ACME', street: 'Main 1', city: 'Bremen' }));
+    act(() =>
+      actions.pickCustomer({ id: 'p1', name: 'ACME', street: 'Main 1', city: 'Springfield' }),
+    );
     expect(listener).toHaveBeenCalledTimes(1);
     expect(ruleRuns).toHaveBeenCalledTimes(1);
-    expect(store.getState().values.address).toEqual({ street: 'Main 1', city: 'Bremen' });
+    expect(store.getState().values.address).toEqual({ street: 'Main 1', city: 'Springfield' });
   });
 
   it('sorting keeps every row object', () => {

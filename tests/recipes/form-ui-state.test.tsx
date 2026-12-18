@@ -1,19 +1,19 @@
 import { Profiler } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useFormApi } from 'zustand-hook-form';
+import { useFormApi as useAnyFormApi } from 'zustand-hook-form';
 
 // recipe:start (docs/recipes/form-ui-state.md shows this block; tests/recipes/docs-match.test.ts keeps them equal)
 import { FormProvider, createTypedFormHooks } from 'zustand-hook-form';
 
-type Voyage = { vessel: string; remarks: string };
-type VoyageMeta = { openSection: 'ports' | 'costs'; warnings: string[] };
+type Order = { customer: string; notes: string };
+type OrderMeta = { openSection: 'items' | 'payment'; warnings: string[] };
 
-const voyageForm = createTypedFormHooks<Voyage, VoyageMeta>();
+const { useFormApi, useFormMeta } = createTypedFormHooks<Order, OrderMeta>();
 
 export function SectionTabs() {
-  const open = voyageForm.useFormMeta((m) => m.openSection);
-  const api = voyageForm.useFormApi();
-  return (['ports', 'costs'] as const).map((section) => (
+  const open = useFormMeta((m) => m.openSection);
+  const api = useFormApi();
+  return (['items', 'payment'] as const).map((section) => (
     <button
       key={section}
       aria-pressed={open === section}
@@ -25,24 +25,24 @@ export function SectionTabs() {
 }
 
 export function Warnings() {
-  const warnings = voyageForm.useFormMeta((m) => m.warnings);
+  const warnings = useFormMeta((m) => m.warnings);
   return warnings.map((warning) => <p key={warning}>{warning}</p>);
 }
 
 // A load restores defaultMeta; carry over what should survive it, in the same commit.
-export function useLoadVoyage() {
-  const api = voyageForm.useFormApi();
-  return (voyage: Voyage, warnings: string[]) =>
-    api.replaceValues(voyage, {
+export function useLoadOrder() {
+  const api = useFormApi();
+  return (order: Order, warnings: string[]) =>
+    api.replaceValues(order, {
       meta: (defaults) => ({ ...defaults, openSection: api.getMeta().openSection, warnings }),
     });
 }
 
-export function VoyageForm({ voyage, children }: { voyage: Voyage; children: React.ReactNode }) {
+export function OrderForm({ order, children }: { order: Order; children: React.ReactNode }) {
   return (
-    <FormProvider<Voyage, VoyageMeta>
-      defaultValues={voyage}
-      defaultMeta={{ openSection: 'ports', warnings: [] }}
+    <FormProvider<Order, OrderMeta>
+      defaultValues={order}
+      defaultMeta={{ openSection: 'items', warnings: [] }}
     >
       {children}
     </FormProvider>
@@ -51,52 +51,54 @@ export function VoyageForm({ voyage, children }: { voyage: Voyage; children: Rea
 // recipe:end
 
 describe('recipe: UI state next to the values', () => {
-  const voyage = { vessel: 'Aurora', remarks: '' };
+  const order = { customer: 'Acme', notes: '' };
 
   function Probe({
     onApi,
   }: {
-    onApi: (api: ReturnType<typeof useFormApi<typeof voyage, any>>) => void;
+    onApi: (api: ReturnType<typeof useAnyFormApi<typeof order, any>>) => void;
   }) {
-    onApi(useFormApi<typeof voyage, any>());
+    onApi(useAnyFormApi<typeof order, any>());
     return null;
   }
 
   it('switching a section re-renders the tabs only and leaves the form clean', () => {
     const commits = { warnings: 0 };
-    let api!: ReturnType<typeof useFormApi<typeof voyage, any>>;
+    let api!: ReturnType<typeof useAnyFormApi<typeof order, any>>;
     render(
-      <VoyageForm voyage={voyage}>
+      <OrderForm order={order}>
         <SectionTabs />
         <Profiler id="warnings" onRender={() => commits.warnings++}>
           <Warnings />
         </Profiler>
         <Probe onApi={(a) => (api = a)} />
-      </VoyageForm>,
+      </OrderForm>,
     );
     commits.warnings = 0;
-    fireEvent.click(screen.getByText('costs'));
-    expect(screen.getByText('costs').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByText('payment'));
+    expect(screen.getByText('payment').getAttribute('aria-pressed')).toBe('true');
     expect(commits.warnings).toBe(0);
     expect(api.getState().dirty).toEqual({});
   });
 
   it('a load keeps the open section and takes the server warnings', () => {
-    let load!: ReturnType<typeof useLoadVoyage>;
+    let load!: ReturnType<typeof useLoadOrder>;
     function Loader() {
-      load = useLoadVoyage();
+      load = useLoadOrder();
       return null;
     }
     render(
-      <VoyageForm voyage={voyage}>
+      <OrderForm order={order}>
         <SectionTabs />
         <Warnings />
         <Loader />
-      </VoyageForm>,
+      </OrderForm>,
     );
-    fireEvent.click(screen.getByText('costs'));
-    act(() => load({ vessel: 'Aurora', remarks: 'recalculated' }, ['Laycan is in the past']));
-    expect(screen.getByText('costs').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Laycan is in the past')).toBeTruthy();
+    fireEvent.click(screen.getByText('payment'));
+    act(() =>
+      load({ customer: 'Acme', notes: 'recalculated' }, ['The delivery date is in the past']),
+    );
+    expect(screen.getByText('payment').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('The delivery date is in the past')).toBeTruthy();
   });
 });

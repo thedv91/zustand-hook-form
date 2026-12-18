@@ -5,17 +5,17 @@ type Row = { qty: number; price: number; total?: number };
 type Order = {
   qty: number;
   rate: number;
-  freight: number;
+  shipping: number;
   rows: Row[];
   rowsTotal: number;
   note: string;
 };
 
-const freightRule = createRule<Order>({
-  name: 'freight',
+const shippingRule = createRule<Order>({
+  name: 'shipping',
   deps: ['qty', 'rate'],
-  writes: ['freight'],
-  compute: (s) => ({ freight: s.qty * s.rate }),
+  writes: ['shipping'],
+  compute: (s) => ({ shipping: s.qty * s.rate }),
 });
 
 const rowTotalsRule = createRule<Order>({
@@ -32,12 +32,12 @@ const rowsTotalRule = createRule<Order>({
   compute: (s) => ({ rowsTotal: s.rows.reduce((sum, r) => sum + (r.total ?? 0), 0) }),
 });
 
-const defaults: Order = { qty: 2, rate: 10, freight: 20, rows: [], rowsTotal: 0, note: '' };
+const defaults: Order = { qty: 2, rate: 10, shipping: 20, rows: [], rowsTotal: 0, note: '' };
 
 const makeStore = () =>
   createFormStore<Order>({
     defaultValues: defaults,
-    deriver: cascade([freightRule, rowTotalsRule, rowsTotalRule]),
+    deriver: cascade([shippingRule, rowTotalsRule, rowsTotalRule]),
   });
 
 describe('form store with a cascade deriver', () => {
@@ -48,14 +48,14 @@ describe('form store with a cascade deriver', () => {
 
     store.getState().setValue('qty', 5);
 
-    expect(store.getState().values.freight).toBe(50);
+    expect(store.getState().values.shipping).toBe(50);
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('counts a derived field as dirty when it differs from its default', () => {
     const store = makeStore();
     store.getState().setValue('qty', 5);
-    expect(store.getState().dirty).toEqual({ qty: true, freight: true });
+    expect(store.getState().dirty).toEqual({ qty: true, shipping: true });
 
     store.getState().setValue('qty', 2);
     expect(store.getState().dirty).toEqual({});
@@ -68,7 +68,7 @@ describe('form store with a cascade deriver', () => {
       (rows) => {
         rows.push({ qty: 3, price: 4 });
       },
-      { derive: 'notify' }
+      { derive: 'notify' },
     );
     expect(store.getState().values.rows).toEqual([{ qty: 3, price: 4, total: 12 }]);
     expect(store.getState().values.rowsTotal).toBe(12);
@@ -83,31 +83,31 @@ describe('form store with a cascade deriver', () => {
   it('derive: none writes the value without running rules', () => {
     const store = makeStore();
     store.getState().setValue('qty', 5, { derive: 'none' });
-    expect(store.getState().values.freight).toBe(20);
+    expect(store.getState().values.shipping).toBe(20);
   });
 
   it('does not run rules on load unless they opt in', () => {
     const store = createFormStore<Order>({
-      defaultValues: { ...defaults, freight: 999 },
-      deriver: cascade([freightRule]),
+      defaultValues: { ...defaults, shipping: 999 },
+      deriver: cascade([shippingRule]),
     });
-    expect(store.getState().values.freight).toBe(999);
+    expect(store.getState().values.shipping).toBe(999);
   });
 
   it('a runOnLoad rule fills the loaded values and the form stays clean', () => {
     const loadRule = createRule<Order>({
-      ...freightRule,
-      name: 'freight-on-load',
+      ...shippingRule,
+      name: 'shipping-on-load',
       deps: ['qty', 'rate'],
-      writes: ['freight'],
+      writes: ['shipping'],
       runOnLoad: true,
-      compute: freightRule.compute,
+      compute: shippingRule.compute,
     });
     const store = createFormStore<Order>({
-      defaultValues: { ...defaults, freight: 0 },
+      defaultValues: { ...defaults, shipping: 0 },
       deriver: cascade([loadRule]),
     });
-    expect(store.getState().values.freight).toBe(20);
+    expect(store.getState().values.shipping).toBe(20);
     expect(store.getState().dirty).toEqual({});
   });
 });

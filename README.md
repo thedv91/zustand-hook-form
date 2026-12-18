@@ -150,7 +150,7 @@ function OrderForm() {
   return (
     <FormProvider<Order> defaultValues={emptyOrder} deriver={orderCascade}>
       <QuantityField />
-      <FreightTotal />
+      <LineTotal />
       <SaveButton />
     </FormProvider>
   );
@@ -161,8 +161,8 @@ function QuantityField() {
   return <input value={value} onChange={(e) => onChange(Number(e.target.value))} onBlur={onBlur} />;
 }
 
-function FreightTotal() {
-  return <span>{useFieldValue('freightTotal')}</span>; // re-renders when freightTotal changes
+function LineTotal() {
+  return <span>{useFieldValue('lineTotal')}</span>; // re-renders when lineTotal changes
 }
 ```
 
@@ -175,14 +175,14 @@ baseline), `reset`, `resetField`, `setError`, `setMeta`.
 ```ts
 import { cascade, createRule } from 'zustand-hook-form/cascade';
 
-const freightTotal = createRule<Order>({
-  name: 'freight-total',
-  deps: ['quantity', 'freightRate'],
-  writes: ['freightTotal'],
-  compute: (s) => ({ freightTotal: s.quantity * s.freightRate }),
+const lineTotal = createRule<Order>({
+  name: 'line-total',
+  deps: ['quantity', 'unitPrice'],
+  writes: ['lineTotal'],
+  compute: (s) => ({ lineTotal: s.quantity * s.unitPrice }),
 });
 
-export const orderCascade = cascade([freightTotal]); // build once: order, ownership and cycles are checked here
+export const orderCascade = cascade([lineTotal]); // build once: order, ownership and cycles are checked here
 ```
 
 Every path has one owning rule, rules run in dependency order, each affected rule runs once per

@@ -8,22 +8,22 @@ import { FormProvider, createTypedFormHooks } from 'zustand-hook-form';
 type Line = { product: string; qty: number };
 type Order = { customer: string; lines: Line[] };
 
-const orderForm = createTypedFormHooks<Order>();
+const { useController, useFieldArray, useFormSelector } = createTypedFormHooks<Order>();
 
 export function CustomerInput() {
-  const { value, onChange } = orderForm.useController('customer');
+  const { value, onChange } = useController('customer');
   return <input aria-label="customer" value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
 // Selects one number: editing a quantity changes the lines, not their count, so this skips.
 export function LineCount() {
-  const count = orderForm.useFormSelector((s) => s.values.lines.length);
+  const count = useFormSelector((s) => s.values.lines.length);
   return <p>{count} lines</p>;
 }
 
 // Each row reads its own paths; memo keeps the other rows still while one is edited.
 const LineRow = memo(function LineRow({ index }: { index: number }) {
-  const { value, onChange } = orderForm.useController(`lines.${index}.qty`);
+  const { value, onChange } = useController(`lines.${index}.qty`);
   return (
     <input
       aria-label={`qty ${index}`}
@@ -34,7 +34,7 @@ const LineRow = memo(function LineRow({ index }: { index: number }) {
 });
 
 export function Lines() {
-  const { fields } = orderForm.useFieldArray('lines');
+  const { fields } = useFieldArray('lines');
   return fields.map((field, index) => <LineRow key={field.id} index={index} />);
 }
 
@@ -48,6 +48,23 @@ export function OrderForm({ order }: { order: Order }) {
   );
 }
 // recipe:end
+
+// Records the path of every useController call the recipe makes, so a test can see which rows ran.
+const controllerReads = vi.hoisted(() => [] as string[]);
+vi.mock('zustand-hook-form', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('zustand-hook-form')>();
+  return {
+    ...actual,
+    createTypedFormHooks: () => {
+      const hooks = actual.createTypedFormHooks<Record<string, unknown>>();
+      const useController = (path: string) => {
+        controllerReads.push(path);
+        return hooks.useController(path);
+      };
+      return { ...hooks, useController };
+    },
+  };
+});
 
 describe('recipe: re-render only what changes', () => {
   const order = {
@@ -95,12 +112,10 @@ describe('recipe: re-render only what changes', () => {
 
   it('editing a quantity leaves the other rows alone', () => {
     renderCounted();
-    const reads = vi.spyOn(orderForm, 'useController');
+    controllerReads.length = 0;
     fireEvent.change(screen.getByLabelText('qty 1'), { target: { value: '5' } });
-    const paths = reads.mock.calls.map(([path]) => path);
-    reads.mockRestore();
-    expect(paths).toContain('lines.1.qty');
-    expect(paths).not.toContain('lines.0.qty');
+    expect(controllerReads).toContain('lines.1.qty');
+    expect(controllerReads).not.toContain('lines.0.qty');
   });
 
   it('renders the whole form from the order', () => {

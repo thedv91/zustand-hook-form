@@ -79,7 +79,12 @@ each in code you write or review.
    `export const orderCascade = cascade([totalRule])`. Building it validates ownership and cycles.
 3. Choose the layer (table above). For core, create typed hooks once per form type, at module
    level: `const { useController, useFieldValue, useFormApi, useFormSubmit } = createTypedFormHooks<Order>()`.
-   Call `bindFormHooks(store)` once too, next to `createFormStore`, never inside a component:
+   Call them by name, never through the returned object (`orderForm.useFieldValue`):
+   rules-of-hooks skips a call through a lower-case object. Rename exported ones per form
+   (`useOrderFieldValue`); see `references/core-api.md`, "Typed hooks".
+   Call `bindFormHooks(store)` once too, next to `createFormStore`, and take its hooks out the same
+   way (`export const { useFieldValue: useRouteFieldValue } = bindFormHooks(routeStore)`); never
+   call it inside a component:
    a hook taken from a value built during render is a new function each render, which breaks
    the Rules of React and makes the React Compiler skip the component.
 4. Render `<FormProvider<Order> defaultValues={…} deriver={orderCascade}>` (core) or

@@ -1,14 +1,14 @@
 # Share a draft with components outside the form
 
-A route editor sits in one part of the page, and a map panel in another shows the ports being edited. The panel is not inside the form, and a map layer outside React has to redraw when the ports change.
+A route editor sits in one part of the page, and a map panel in another shows the stops being edited. The panel is not inside the form, and a map layer outside React has to redraw when the stops change.
 
 ## With react-hook-form
 
 ```tsx
 // The form context reaches only its children, so the panel gets a copy kept in sync by hand.
 useEffect(() => {
-  mapStore.setPorts(getValues('ports')); // watch(callback) fires on changes only
-  const subscription = watch((values) => mapStore.setPorts(values.ports ?? []));
+  mapStore.setStops(getValues('stops')); // watch(callback) fires on changes only
+  const subscription = watch((values) => mapStore.setStops(values.stops ?? []));
   return () => subscription.unsubscribe();
 }, [watch, getValues]);
 ```
@@ -20,16 +20,16 @@ The panel reads a second store that has to be seeded and kept in step with the f
 ```tsx
 import { FormProvider, bindFormHooks, createFormStore } from 'zustand-hook-form';
 
-type Route = { name: string; ports: string[] };
+type Route = { name: string; stops: string[] };
 
 // The draft lives as long as this module, not as long as the form component.
-export const routeStore = createFormStore<Route>({ defaultValues: { name: '', ports: [] } });
-export const routeHooks = bindFormHooks(routeStore);
+export const routeStore = createFormStore<Route>({ defaultValues: { name: '', stops: [] } });
+export const { useFieldValue: useRouteFieldValue } = bindFormHooks(routeStore);
 
 // A panel anywhere in the app, with no provider above it.
-export function PortCount() {
-  const ports = routeHooks.useFieldValue('ports');
-  return <p>Ports: {ports.length}</p>;
+export function StopCount() {
+  const stops = useRouteFieldValue('stops');
+  return <p>Stops: {stops.length}</p>;
 }
 
 // The form publishes the same store to the hooks below it.
@@ -37,19 +37,19 @@ export function RouteForm({ children }: { children: React.ReactNode }) {
   return <FormProvider store={routeStore}>{children}</FormProvider>;
 }
 
-// Outside React: redraw a map layer when the ports change, and only then.
-export function followPorts(draw: (ports: readonly string[]) => void): () => void {
+// Outside React: redraw a map layer when the stops change, and only then.
+export function followStops(draw: (stops: readonly string[]) => void): () => void {
   return routeStore.subscribe((state, prev) => {
-    if (state.values.ports !== prev.values.ports) draw(state.values.ports);
+    if (state.values.stops !== prev.values.stops) draw(state.values.stops);
   });
 }
 ```
 
 ## What you get
 
-- `PortCount` has no provider above it and still re-renders when the form changes the ports.
-- `followPorts` runs outside React and fires for port changes only: values share every untouched
-  sub-tree, so a reference check tells whether the ports changed.
+- `StopCount` has no provider above it and still re-renders when the form changes the stops.
+- `followStops` runs outside React and fires for stop changes only: values share every untouched
+  sub-tree, so a reference check tells whether the stops changed.
 - The form and the panel read one store, so there is no copy to keep in sync.
 
 ## Watch out

@@ -4,42 +4,42 @@ import { createRule } from '../../src/cascade/rule';
 
 describe('cascade orchestrator', () => {
   describe('1. simple derivation', () => {
-    type State = { cargoQuantity: number; freightRate: number; freightTotal: number };
+    type State = { quantity: number; unitPrice: number; lineTotal: number };
 
-    const initial: State = { cargoQuantity: 0, freightRate: 0, freightTotal: 0 };
+    const initial: State = { quantity: 0, unitPrice: 0, lineTotal: 0 };
 
-    const freightTotal = createRule<State>({
-      name: 'freight-total',
-      deps: ['cargoQuantity', 'freightRate'],
-      writes: ['freightTotal'],
-      compute: (s) => ({ freightTotal: s.cargoQuantity * s.freightRate }),
+    const lineTotal = createRule<State>({
+      name: 'line-total',
+      deps: ['quantity', 'unitPrice'],
+      writes: ['lineTotal'],
+      compute: (s) => ({ lineTotal: s.quantity * s.unitPrice }),
     });
 
-    it('updates freightTotal when cargoQuantity changes', () => {
-      const orch = createOrchestrator({ rules: [freightTotal], initialState: initial });
+    it('updates lineTotal when quantity changes', () => {
+      const orch = createOrchestrator({ rules: [lineTotal], initialState: initial });
       const { state } = orch.dispatch(
-        { kind: 'USER_EDIT', path: 'cargoQuantity', value: 100 },
-        { ...initial, freightRate: 5 }
+        { kind: 'USER_EDIT', path: 'quantity', value: 100 },
+        { ...initial, unitPrice: 5 },
       );
-      expect(state.freightTotal).toBe(500);
+      expect(state.lineTotal).toBe(500);
     });
 
     it('exposes declared dependencies and writes', () => {
-      const orch = createOrchestrator({ rules: [freightTotal], initialState: initial });
-      expect(orch.getDeps(freightTotal).sort()).toEqual(['cargoQuantity', 'freightRate']);
-      expect(orch.getWrites(freightTotal)).toEqual(['freightTotal']);
+      const orch = createOrchestrator({ rules: [lineTotal], initialState: initial });
+      expect(orch.getDeps(lineTotal).sort()).toEqual(['quantity', 'unitPrice']);
+      expect(orch.getWrites(lineTotal)).toEqual(['lineTotal']);
     });
 
     it('does not fire when an unrelated field changes', () => {
       type ExtendedState = State & { comment: string };
       const extInitial: ExtendedState = { ...initial, comment: '' };
 
-      const orch = createOrchestrator({ rules: [freightTotal], initialState: extInitial });
+      const orch = createOrchestrator({ rules: [lineTotal], initialState: extInitial });
       const { state, writers } = orch.dispatch(
         { kind: 'USER_EDIT', path: 'comment', value: 'hi' },
-        extInitial
+        extInitial,
       );
-      expect(state.freightTotal).toBe(0);
+      expect(state.lineTotal).toBe(0);
       expect(writers).toEqual({ comment: '__user__' });
     });
   });
@@ -57,7 +57,7 @@ describe('cascade orchestrator', () => {
       const orch = createOrchestrator({ rules: [passthrough], initialState: { a: 0, b: 0 } });
       const { state, writers } = orch.dispatch(
         { kind: 'USER_EDIT', path: 'a', value: 5 },
-        { a: 0, b: 5 }
+        { a: 0, b: 5 },
       );
       expect(state.b).toBe(5);
       expect(writers.b).toBeUndefined();
@@ -84,7 +84,7 @@ describe('cascade orchestrator', () => {
       const orch = createOrchestrator({ rules: [bToC, aToB], initialState: { a: 0, b: 0, c: 0 } });
       const { state } = orch.dispatch(
         { kind: 'USER_EDIT', path: 'a', value: 3 },
-        { a: 0, b: 0, c: 0 }
+        { a: 0, b: 0, c: 0 },
       );
       expect(state).toEqual({ a: 3, b: 6, c: 16 });
       expect(orch.getRules().map((r) => r.name)).toEqual(['a-to-b', 'b-to-c']);
@@ -109,32 +109,32 @@ describe('cascade orchestrator', () => {
       });
 
       expect(() =>
-        createOrchestrator({ rules: [first, second], initialState: { source: '', target: '' } })
+        createOrchestrator({ rules: [first, second], initialState: { source: '', target: '' } }),
       ).toThrow(/"first" and "second" both write "target"/);
     });
   });
 
   describe('5. user edit wins inside its own dispatch', () => {
-    type State = { cargoQuantity: number; freightRate: number; freightTotal: number };
+    type State = { quantity: number; unitPrice: number; lineTotal: number };
 
     it('protects user-edited path from derivation overwrite', () => {
       const totalFromQty = createRule<State>({
         name: 'total-from-qty',
-        deps: ['cargoQuantity', 'freightTotal'],
-        writes: ['freightTotal'],
-        compute: (s) => ({ freightTotal: s.cargoQuantity * 10 }),
+        deps: ['quantity', 'lineTotal'],
+        writes: ['lineTotal'],
+        compute: (s) => ({ lineTotal: s.quantity * 10 }),
       });
       const orch = createOrchestrator({
         rules: [totalFromQty],
-        initialState: { cargoQuantity: 0, freightRate: 0, freightTotal: 0 },
+        initialState: { quantity: 0, unitPrice: 0, lineTotal: 0 },
       });
 
       const { state, writers } = orch.dispatch(
-        { kind: 'USER_EDIT', path: 'freightTotal', value: 999 },
-        { cargoQuantity: 5, freightRate: 0, freightTotal: 0 }
+        { kind: 'USER_EDIT', path: 'lineTotal', value: 999 },
+        { quantity: 5, unitPrice: 0, lineTotal: 0 },
       );
-      expect(state.freightTotal).toBe(999);
-      expect(writers.freightTotal).toBe('__user__');
+      expect(state.lineTotal).toBe(999);
+      expect(writers.lineTotal).toBe('__user__');
     });
   });
 
@@ -193,11 +193,11 @@ describe('cascade orchestrator', () => {
       });
 
       expect(() =>
-        createOrchestrator({ rules: [seed, bToC, cToB], initialState: { a: 0, b: 0, c: 0 } })
+        createOrchestrator({ rules: [seed, bToC, cToB], initialState: { a: 0, b: 0, c: 0 } }),
       ).toThrow(/both write "b"/);
 
       expect(() =>
-        createOrchestrator({ rules: [bToC, cToB], initialState: { a: 0, b: 0, c: 0 } })
+        createOrchestrator({ rules: [bToC, cToB], initialState: { a: 0, b: 0, c: 0 } }),
       ).toThrow(/cycle: "b-to-c", "c-to-b"/);
     });
 
@@ -215,33 +215,33 @@ describe('cascade orchestrator', () => {
   });
 
   describe('8. nested path and array dependencies', () => {
-    type Commission = { id: string; rate: number; total: number };
-    type State = { baseAmount: number; commissions: Commission[]; sumCommissions: number };
+    type Fee = { id: string; rate: number; total: number };
+    type State = { baseAmount: number; fees: Fee[]; sumFees: number };
 
     it('recomputes when a row field changes', () => {
       const total = createRule<State>({
-        name: 'sum-commissions',
-        deps: ['commissions', 'baseAmount'],
-        writes: ['sumCommissions'],
+        name: 'sum-fees',
+        deps: ['fees', 'baseAmount'],
+        writes: ['sumFees'],
         compute: (s) => ({
-          sumCommissions: s.commissions.reduce((acc, c) => acc + c.rate * s.baseAmount, 0),
+          sumFees: s.fees.reduce((acc, c) => acc + c.rate * s.baseAmount, 0),
         }),
       });
       const initial: State = {
         baseAmount: 100,
-        commissions: [
+        fees: [
           { id: 'a', rate: 0.1, total: 0 },
           { id: 'b', rate: 0.2, total: 0 },
         ],
-        sumCommissions: 0,
+        sumFees: 0,
       };
       const orch = createOrchestrator({ rules: [total], initialState: initial });
 
       const { state } = orch.dispatch(
-        { kind: 'USER_EDIT', path: 'commissions.0.rate', value: 0.5 },
-        initial
+        { kind: 'USER_EDIT', path: 'fees.0.rate', value: 0.5 },
+        initial,
       );
-      expect(state.sumCommissions).toBe(70);
+      expect(state.sumFees).toBe(70);
     });
   });
 
@@ -276,41 +276,41 @@ describe('cascade orchestrator', () => {
   });
 
   describe('10. prev state — user override survives customer change', () => {
-    type Commission = { id: string; type: string; businessPartnerId: string | null };
-    type State = { customerId: string; commission: Commission };
+    type Delivery = { id: string; type: string; recipientId: string | null };
+    type State = { customerId: string; delivery: Delivery };
 
     const propagateCustomer = createRule<State>({
       name: 'propagate-customer',
-      deps: ['customerId', 'commission'],
-      writes: ['commission'],
+      deps: ['customerId', 'delivery'],
+      writes: ['delivery'],
       compute: (s, { prev }) => {
-        const c = s.commission;
-        if (c.type !== 'ADDRESS') return;
-        if (c.businessPartnerId && c.businessPartnerId !== prev.customerId) return;
-        return { commission: { ...c, businessPartnerId: s.customerId } };
+        const c = s.delivery;
+        if (c.type !== 'HOME') return;
+        if (c.recipientId && c.recipientId !== prev.customerId) return;
+        return { delivery: { ...c, recipientId: s.customerId } };
       },
     });
 
-    it('auto-updates commission.BP when it still held the old customer', () => {
+    it('auto-updates delivery.recipientId when it still held the old customer', () => {
       const prev: State = {
         customerId: 'C1',
-        commission: { id: 'x', type: 'ADDRESS', businessPartnerId: 'C1' },
+        delivery: { id: 'x', type: 'HOME', recipientId: 'C1' },
       };
       const orch = createOrchestrator({ rules: [propagateCustomer], initialState: prev });
 
       const { state } = orch.dispatch({ kind: 'USER_EDIT', path: 'customerId', value: 'C2' }, prev);
-      expect(state.commission.businessPartnerId).toBe('C2');
+      expect(state.delivery.recipientId).toBe('C2');
     });
 
     it('preserves manual override (BP differs from prev customer)', () => {
       const prev: State = {
         customerId: 'C1',
-        commission: { id: 'x', type: 'ADDRESS', businessPartnerId: 'MANUAL_PICK' },
+        delivery: { id: 'x', type: 'HOME', recipientId: 'MANUAL_PICK' },
       };
       const orch = createOrchestrator({ rules: [propagateCustomer], initialState: prev });
 
       const { state } = orch.dispatch({ kind: 'USER_EDIT', path: 'customerId', value: 'C2' }, prev);
-      expect(state.commission.businessPartnerId).toBe('MANUAL_PICK');
+      expect(state.delivery.recipientId).toBe('MANUAL_PICK');
     });
   });
 });

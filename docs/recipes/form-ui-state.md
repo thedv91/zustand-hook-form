@@ -1,13 +1,13 @@
 # Keep UI state next to the values
 
-The voyage form has an open section and a list of warnings from the server. Both belong to the form, but they are not values: they are never dirty and never submitted.
+The order form has an open section and a list of warnings from the server. Both belong to the form, but they are not values: they are never dirty and never submitted.
 
 ## With react-hook-form
 
 ```tsx
-function VoyageForm() {
-  const form = useForm<Voyage>({ defaultValues });
-  const [openSection, setOpenSection] = useState<'ports' | 'costs'>('ports');
+function OrderForm() {
+  const form = useForm<Order>({ defaultValues });
+  const [openSection, setOpenSection] = useState<'items' | 'payment'>('items');
   const [warnings, setWarnings] = useState<string[]>([]);
   // ...passed down as props or through a second context
 }
@@ -20,15 +20,15 @@ function VoyageForm() {
 ```tsx
 import { FormProvider, createTypedFormHooks } from 'zustand-hook-form';
 
-type Voyage = { vessel: string; remarks: string };
-type VoyageMeta = { openSection: 'ports' | 'costs'; warnings: string[] };
+type Order = { customer: string; notes: string };
+type OrderMeta = { openSection: 'items' | 'payment'; warnings: string[] };
 
-const voyageForm = createTypedFormHooks<Voyage, VoyageMeta>();
+const { useFormApi, useFormMeta } = createTypedFormHooks<Order, OrderMeta>();
 
 export function SectionTabs() {
-  const open = voyageForm.useFormMeta((m) => m.openSection);
-  const api = voyageForm.useFormApi();
-  return (['ports', 'costs'] as const).map((section) => (
+  const open = useFormMeta((m) => m.openSection);
+  const api = useFormApi();
+  return (['items', 'payment'] as const).map((section) => (
     <button
       key={section}
       aria-pressed={open === section}
@@ -40,24 +40,24 @@ export function SectionTabs() {
 }
 
 export function Warnings() {
-  const warnings = voyageForm.useFormMeta((m) => m.warnings);
+  const warnings = useFormMeta((m) => m.warnings);
   return warnings.map((warning) => <p key={warning}>{warning}</p>);
 }
 
 // A load restores defaultMeta; carry over what should survive it, in the same commit.
-export function useLoadVoyage() {
-  const api = voyageForm.useFormApi();
-  return (voyage: Voyage, warnings: string[]) =>
-    api.replaceValues(voyage, {
+export function useLoadOrder() {
+  const api = useFormApi();
+  return (order: Order, warnings: string[]) =>
+    api.replaceValues(order, {
       meta: (defaults) => ({ ...defaults, openSection: api.getMeta().openSection, warnings }),
     });
 }
 
-export function VoyageForm({ voyage, children }: { voyage: Voyage; children: React.ReactNode }) {
+export function OrderForm({ order, children }: { order: Order; children: React.ReactNode }) {
   return (
-    <FormProvider<Voyage, VoyageMeta>
-      defaultValues={voyage}
-      defaultMeta={{ openSection: 'ports', warnings: [] }}
+    <FormProvider<Order, OrderMeta>
+      defaultValues={order}
+      defaultMeta={{ openSection: 'items', warnings: [] }}
     >
       {children}
     </FormProvider>

@@ -12,7 +12,7 @@ describe('setIn — containers missing on the way down', () => {
     const next = setIn(
       { rows: null } as { rows: Array<{ total: number }> | null },
       'rows.0.total',
-      1
+      1,
     );
 
     expect(Array.isArray(next.rows)).toBe(true);
@@ -20,16 +20,16 @@ describe('setIn — containers missing on the way down', () => {
   });
 
   it('creates an object when the missing container is addressed by a name', () => {
-    const next = setIn({} as { freight?: { total: number } }, 'freight.total', 1);
+    const next = setIn({} as { price?: { total: number } }, 'price.total', 1);
 
-    expect(Array.isArray(next.freight)).toBe(false);
-    expect(next.freight).toEqual({ total: 1 });
+    expect(Array.isArray(next.price)).toBe(false);
+    expect(next.price).toEqual({ total: 1 });
   });
 
   it('creates an object when the name only contains a digit', () => {
-    const next = setIn({} as { freight?: { leg2: number } }, 'freight.leg2', 1);
+    const next = setIn({} as { price?: { tier2: number } }, 'price.tier2', 1);
 
-    expect(Array.isArray(next.freight)).toBe(false);
-    expect(next.freight).toEqual({ leg2: 1 });
+    expect(Array.isArray(next.price)).toBe(false);
+    expect(next.price).toEqual({ tier2: 1 });
   });
 });

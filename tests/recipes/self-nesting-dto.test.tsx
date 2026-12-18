@@ -10,52 +10,58 @@ import {
 } from 'zustand-hook-form';
 
 // Shaped like a generated API type: optional, nullable, and nesting itself through children.
-type PortCall = {
+type Task = {
   id?: string | null;
-  portName?: string | null;
+  title?: string | null;
   createdBy?: string | null;
-  children?: PortCall[] | null;
+  children?: Task[] | null;
 };
-type Voyage = { id?: string | null; code?: string | null; calls?: PortCall[] | null };
+type Project = { id?: string | null; code?: string | null; tasks?: Task[] | null };
 
-type CallsPath = ArrayFieldPath<Voyage>;
-type PortNamePath = Extract<FieldPath<Voyage>, `${string}portName`>;
+type TasksPath = ArrayFieldPath<Project>;
+type TitlePath = Extract<FieldPath<Project>, `${string}title`>;
 
-const voyageForm = createTypedFormHooks<Voyage>();
+const { useController, useFieldArray, useFormSubmit } = createTypedFormHooks<Project>();
 
-function PortNameInput({ path }: { path: PortNamePath }) {
-  const { value, onChange } = voyageForm.useController(path);
+function TitleInput({ path }: { path: TitlePath }) {
+  const { value, onChange } = useController(path);
   return <input aria-label={path} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
 }
 
-export function Calls({ path }: { path: CallsPath }) {
+export function Tasks({ path }: { path: TasksPath }) {
   // keyName: the rows carry their own id, which the row key must not hide.
-  const { fields, append } = voyageForm.useFieldArray(path, { keyName: 'rowKey' });
+  const { fields, append } = useFieldArray(path, { keyName: 'rowKey' });
   return (
     <ul>
       {fields.map((field, index) => (
         <li key={field.rowKey}>
-          <PortNameInput path={`${path}.${index}.portName` as PortNamePath} />
-          <Calls path={`${path}.${index}.children` as CallsPath} />
+          <TitleInput path={`${path}.${index}.title` as TitlePath} />
+          <Tasks path={`${path}.${index}.children` as TasksPath} />
         </li>
       ))}
       <li>
-        <button onClick={() => append({ portName: '' })}>Add call to {path}</button>
+        <button onClick={() => append({ title: '' })}>Add task to {path}</button>
       </li>
     </ul>
   );
 }
 
-function SaveButton({ onSave }: { onSave: (voyage: Voyage) => void }) {
-  const submit = voyageForm.useFormSubmit({ onValid: onSave });
+function SaveButton({ onSave }: { onSave: (project: Project) => void }) {
+  const submit = useFormSubmit({ onValid: onSave });
   return <button onClick={() => void submit()}>Save</button>;
 }
 
 // The form holds the object the server sent; Save hands it back with the edits applied.
-export function VoyageEditor({ voyage, onSave }: { voyage: Voyage; onSave: (v: Voyage) => void }) {
+export function ProjectEditor({
+  project,
+  onSave,
+}: {
+  project: Project;
+  onSave: (v: Project) => void;
+}) {
   return (
-    <FormProvider<Voyage> defaultValues={voyage}>
-      <Calls path="calls" />
+    <FormProvider<Project> defaultValues={project}>
+      <Tasks path="tasks" />
       <SaveButton onSave={onSave} />
     </FormProvider>
   );
@@ -63,55 +69,53 @@ export function VoyageEditor({ voyage, onSave }: { voyage: Voyage; onSave: (v: V
 // recipe:end
 
 describe('recipe: a generated type that nests itself', () => {
-  const voyage = {
-    id: 'v1',
-    code: 'V-001',
-    calls: [
+  const project = {
+    id: 'p1',
+    code: 'P-001',
+    tasks: [
       {
         id: 'c1',
-        portName: 'Hamburg',
+        title: 'Design',
         createdBy: 'import',
-        children: [
-          { id: 'c1a', portName: 'Hamburg anchorage', createdBy: 'import', children: null },
-        ],
+        children: [{ id: 'c1a', title: 'Design review', createdBy: 'import', children: null }],
       },
-      { id: 'c2', portName: 'Rotterdam', createdBy: 'import', children: null },
+      { id: 'c2', title: 'Launch', createdBy: 'import', children: null },
     ],
   };
 
   it('edits and adds rows at any depth and saves the server object with them', async () => {
     const onSave = vi.fn();
-    render(<VoyageEditor voyage={voyage} onSave={onSave} />);
-    fireEvent.change(screen.getByLabelText('calls.0.children.0.portName'), {
-      target: { value: 'Elbe anchorage' },
+    render(<ProjectEditor project={project} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('tasks.0.children.0.title'), {
+      target: { value: 'Design sign-off' },
     });
-    fireEvent.click(screen.getByText('Add call to calls.1.children'));
-    fireEvent.change(screen.getByLabelText('calls.1.children.0.portName'), {
-      target: { value: 'Europoort' },
+    fireEvent.click(screen.getByText('Add task to tasks.1.children'));
+    fireEvent.change(screen.getByLabelText('tasks.1.children.0.title'), {
+      target: { value: 'Release notes' },
     });
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
 
     const saved = onSave.mock.calls[0][0];
-    expect(saved.id).toBe('v1');
-    expect(saved.calls[0]).toEqual({
+    expect(saved.id).toBe('p1');
+    expect(saved.tasks[0]).toEqual({
       id: 'c1',
-      portName: 'Hamburg',
+      title: 'Design',
       createdBy: 'import',
-      children: [{ id: 'c1a', portName: 'Elbe anchorage', createdBy: 'import', children: null }],
+      children: [{ id: 'c1a', title: 'Design sign-off', createdBy: 'import', children: null }],
     });
-    expect(saved.calls[1]).toEqual({
+    expect(saved.tasks[1]).toEqual({
       id: 'c2',
-      portName: 'Rotterdam',
+      title: 'Launch',
       createdBy: 'import',
-      children: [{ portName: 'Europoort' }],
+      children: [{ title: 'Release notes' }],
     });
   });
 
   it('with the default keyName, the row key hides the row id in fields but not in values', () => {
-    const store = createFormStore({ defaultValues: voyage });
-    const { result } = renderHook(() => bindFormHooks(store).useFieldArray('calls'));
+    const store = createFormStore({ defaultValues: project });
+    const { result } = renderHook(() => bindFormHooks(store).useFieldArray('tasks'));
     expect(result.current.fields[0].id).not.toBe('c1');
-    expect(store.getState().values.calls[0].id).toBe('c1');
+    expect(store.getState().values.tasks[0].id).toBe('c1');
   });
 });

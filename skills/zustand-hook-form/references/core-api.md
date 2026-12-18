@@ -19,14 +19,27 @@ type. Create typed hooks once per form type and import those instead:
 ```ts
 import { createTypedFormHooks } from 'zustand-hook-form';
 
-export const orderForm = createTypedFormHooks<Order, OrderMeta>();
-// orderForm.useFieldValue('lines.0.qty') is typed: a wrong path is a compile error.
+export const {
+  useController: useOrderController,
+  useFieldArray: useOrderFieldArray,
+  useFieldValue: useOrderFieldValue,
+  useFormApi: useOrderFormApi,
+} = createTypedFormHooks<Order, OrderMeta>();
+// useOrderFieldValue('lines.0.qty') is typed: a wrong path is a compile error.
 ```
+
+Take the hooks out of the returned object and call them by name, never as
+`orderForm.useFieldValue(…)`. ESLint's `react-hooks/rules-of-hooks` treats `x.useY()` as a hook
+only when `x` starts with a capital letter, as in `React.useState`, so a call through a
+lower-case object inside a condition or a loop goes unreported. Hooks used in one file can keep
+their names; rename the ones you export per form (`useOrderFieldValue`), so an auto-import does
+not pick the generic hook of the same name, which loses the form type and one file can read two forms.
 
 The returned hooks read the store from the nearest `<FormProvider>`. `bindFormHooks(store)`
 returns the same set bound to one store, with no provider needed. Call it once, where the store
-is created, and export the result; called inside a component it builds new hook functions on
-every render.
+is created, and export its hooks by name
+(`export const { useFieldValue: useRouteFieldValue } = bindFormHooks(routeStore)`); called
+inside a component it builds new hook functions on every render.
 
 ## FormProvider and stores
 
@@ -121,7 +134,7 @@ that one ends. Writing a custom submit? Follow the same shape:
 ## Field arrays
 
 ```tsx
-const { fields, append, remove, move } = orderForm.useFieldArray('lines');
+const { fields, append, remove, move } = useOrderFieldArray('lines');
 return fields.map((field, i) => <LineRow key={field.id} index={i} onRemove={() => remove(i)} />);
 ```
 

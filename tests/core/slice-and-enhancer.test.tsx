@@ -25,7 +25,7 @@ describe('createFormStore enhancer', () => {
             set(partial as never, replace as never);
           },
           get,
-          api
+          api,
         );
     const store = createFormStore<Draft>({ defaultValues: { name: '', qty: 0 } }, counting);
     store.getState().setValue('qty', 1);
@@ -47,7 +47,7 @@ describe('createFormStore enhancer', () => {
           name: 'draft',
           storage,
           partialize: (s) => ({ values: s.values, defaultValues: s.defaultValues, dirty: s.dirty }),
-        })
+        }),
       );
     make().getState().setValue('qty', 3);
 
@@ -59,12 +59,16 @@ describe('createFormStore enhancer', () => {
   });
 });
 
-type Feature = { selectedLeg: number; selectLeg: (leg: number) => void; draft: FormStore<Draft> };
+type Feature = {
+  selectedStep: number;
+  selectStep: (step: number) => void;
+  draft: FormStore<Draft>;
+};
 
 const makeFeatureStore = () =>
   createStore<Feature>()((set, get) => ({
-    selectedLeg: 0,
-    selectLeg: (leg) => set({ selectedLeg: leg }),
+    selectedStep: 0,
+    selectStep: (step) => set({ selectedStep: step }),
     ...createFormSlice<Draft, Record<string, unknown>, 'draft'>('draft', {
       defaultValues: { name: 'a', qty: 1 },
     })(set, get),
@@ -76,7 +80,7 @@ describe('createFormSlice', () => {
     feature.getState().draft.setValue('qty', 4);
     expect(feature.getState().draft.values.qty).toBe(4);
     expect(feature.getState().draft.dirty).toEqual({ qty: true });
-    expect(feature.getState().selectedLeg).toBe(0);
+    expect(feature.getState().selectedStep).toBe(0);
   });
 
   it('formSliceApi notifies form readers only when the slice changes', () => {
@@ -84,7 +88,7 @@ describe('createFormSlice', () => {
     const api = formSliceApi<Draft, Record<string, unknown>, 'draft'>(feature, 'draft');
     const listener = vi.fn();
     api.subscribe(listener);
-    feature.getState().selectLeg(2);
+    feature.getState().selectStep(2);
     expect(listener).not.toHaveBeenCalled();
     api.getState().setValue('name', 'b');
     expect(listener).toHaveBeenCalledTimes(1);
@@ -101,10 +105,10 @@ describe('createFormSlice', () => {
     const { getByTestId } = render(
       <FormProvider store={api}>
         <Qty />
-      </FormProvider>
+      </FormProvider>,
     );
     const before = renders;
-    act(() => feature.getState().selectLeg(3));
+    act(() => feature.getState().selectStep(3));
     expect(renders).toBe(before);
     act(() => api.getState().setValue('qty', 9));
     expect(getByTestId('qty').textContent).toBe('9');

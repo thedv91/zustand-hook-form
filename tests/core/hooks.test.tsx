@@ -431,22 +431,22 @@ describe('useFormSelector', () => {
   });
 
   it('re-renders when a selected Date or a Date in meta is replaced', () => {
-    type Dated = { eta: Date };
+    type Dated = { dueDate: Date };
     const store = createFormStore<Dated, { syncedAt: Date }>({
-      defaultValues: { eta: new Date('2020-01-01') },
+      defaultValues: { dueDate: new Date('2020-01-01') },
       defaultMeta: { syncedAt: new Date('2020-01-01') },
     });
-    function Eta() {
-      const eta = useFormSelector((s: FormStore<Dated>) => s.values.eta);
+    function DueDate() {
+      const dueDate = useFormSelector((s: FormStore<Dated>) => s.values.dueDate);
       const syncedAt = useFormMeta((m: { syncedAt: Date }) => m.syncedAt);
-      return <p>{`${eta.getUTCFullYear()} ${syncedAt.getUTCFullYear()}`}</p>;
+      return <p>{`${dueDate.getUTCFullYear()} ${syncedAt.getUTCFullYear()}`}</p>;
     }
     const view = render(
       <FormProvider store={store}>
-        <Eta />
+        <DueDate />
       </FormProvider>,
     );
-    act(() => store.getState().setValue('eta', new Date('2030-01-01')));
+    act(() => store.getState().setValue('dueDate', new Date('2030-01-01')));
     act(() => store.getState().setMeta(() => ({ syncedAt: new Date('2031-01-01') })));
     expect(view.container.textContent).toBe('2030 2031');
   });

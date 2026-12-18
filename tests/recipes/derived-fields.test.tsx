@@ -5,49 +5,49 @@ import { createFormStore } from 'zustand-hook-form';
 import { FormProvider, createTypedFormHooks } from 'zustand-hook-form';
 import { cascade, createRule } from 'zustand-hook-form/cascade';
 
-type Freight = { quantity: number; rate: number; total: number; commission: number };
+type LineItem = { quantity: number; rate: number; total: number; discount: number };
 
-const freightTotal = createRule<Freight>({
-  name: 'freight-total',
+const lineTotal = createRule<LineItem>({
+  name: 'line-total',
   deps: ['quantity', 'rate'],
   writes: ['total'],
   compute: (s) => ({ total: s.quantity * s.rate }),
 });
 
-// The commission follows 5% of the total until the user types an amount of their own.
-const commission = createRule<Freight>({
-  name: 'commission',
+// The discount follows 5% of the total until the user types an amount of their own.
+const discount = createRule<LineItem>({
+  name: 'discount',
   deps: ['total'],
-  writes: ['commission'],
+  writes: ['discount'],
   compute: (s, { prev }) =>
-    prev.commission === prev.total * 0.05 ? { commission: s.total * 0.05 } : undefined,
+    prev.discount === prev.total * 0.05 ? { discount: s.total * 0.05 } : undefined,
 });
 
 // Built once, at module level: rule order, one owner per path and cycles are checked here.
-export const freightCascade = cascade([freightTotal, commission]);
+export const lineItemCascade = cascade([lineTotal, discount]);
 
-const freightForm = createTypedFormHooks<Freight>();
+const { useController, useFieldValue } = createTypedFormHooks<LineItem>();
 
-function NumberField({ name }: { name: 'quantity' | 'rate' | 'commission' }) {
-  const { value, onChange } = freightForm.useController(name);
+function NumberField({ name }: { name: 'quantity' | 'rate' | 'discount' }) {
+  const { value, onChange } = useController(name);
   return (
     <input aria-label={name} value={value} onChange={(e) => onChange(Number(e.target.value))} />
   );
 }
 
 function Total() {
-  return <output aria-label="total">{freightForm.useFieldValue('total')}</output>;
+  return <output aria-label="total">{useFieldValue('total')}</output>;
 }
 
-export function FreightForm() {
+export function LineItemForm() {
   return (
-    <FormProvider<Freight>
-      defaultValues={{ quantity: 0, rate: 12, total: 0, commission: 0 }}
-      deriver={freightCascade}
+    <FormProvider<LineItem>
+      defaultValues={{ quantity: 0, rate: 12, total: 0, discount: 0 }}
+      deriver={lineItemCascade}
     >
       <NumberField name="quantity" />
       <NumberField name="rate" />
-      <NumberField name="commission" />
+      <NumberField name="discount" />
       <Total />
     </FormProvider>
   );
@@ -55,20 +55,20 @@ export function FreightForm() {
 // recipe:end
 
 describe('recipe: derived fields', () => {
-  it('writes the total and the commission with the edit', () => {
-    render(<FreightForm />);
+  it('writes the total and the discount with the edit', () => {
+    render(<LineItemForm />);
     fireEvent.change(screen.getByLabelText('quantity'), { target: { value: '10' } });
     expect(screen.getByLabelText('total').textContent).toBe('120');
-    expect((screen.getByLabelText('commission') as HTMLInputElement).value).toBe('6');
+    expect((screen.getByLabelText('discount') as HTMLInputElement).value).toBe('6');
   });
 
-  it('keeps a commission the user typed', () => {
-    render(<FreightForm />);
+  it('keeps a discount the user typed', () => {
+    render(<LineItemForm />);
     fireEvent.change(screen.getByLabelText('quantity'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('commission'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('discount'), { target: { value: '50' } });
     fireEvent.change(screen.getByLabelText('quantity'), { target: { value: '20' } });
     expect(screen.getByLabelText('total').textContent).toBe('240');
-    expect((screen.getByLabelText('commission') as HTMLInputElement).value).toBe('50');
+    expect((screen.getByLabelText('discount') as HTMLInputElement).value).toBe('50');
   });
 
   it('commits the edit and both derived fields in one store update', () => {
@@ -76,15 +76,15 @@ describe('recipe: derived fields', () => {
       quantity: number;
       rate: number;
       total: number;
-      commission: number;
+      discount: number;
     }>({
-      defaultValues: { quantity: 0, rate: 12, total: 0, commission: 0 },
-      deriver: freightCascade,
+      defaultValues: { quantity: 0, rate: 12, total: 0, discount: 0 },
+      deriver: lineItemCascade,
     });
     const listener = vi.fn();
     store.subscribe(listener);
     store.getState().setValue('quantity', 10);
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(store.getState().values).toEqual({ quantity: 10, rate: 12, total: 120, commission: 6 });
+    expect(store.getState().values).toEqual({ quantity: 10, rate: 12, total: 120, discount: 6 });
   });
 });

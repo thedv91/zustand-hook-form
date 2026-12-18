@@ -1,15 +1,15 @@
 # Write several fields at once
 
-Picking a business partner fills the partner id, the name and two address fields. Sorting the lines reorders an array without changing any row.
+Picking a customer fills the customer id, the name and two address fields. Sorting the lines reorders an array without changing any row.
 
 ## With react-hook-form
 
 ```tsx
-const pickPartner = (partner: Partner) => {
-  setValue('partnerId', partner.id);
-  setValue('partnerName', partner.name);
-  setValue('address.street', partner.street);
-  setValue('address.city', partner.city);
+const pickCustomer = (customer: Customer) => {
+  setValue('customerId', customer.id);
+  setValue('customerName', customer.name);
+  setValue('address.street', customer.street);
+  setValue('address.city', customer.city);
 };
 ```
 
@@ -20,27 +20,27 @@ Each `setValue` is a write of its own: subscribers hear four times, and anything
 ```tsx
 import { createTypedFormHooks } from 'zustand-hook-form';
 
-type Partner = { id: string; name: string; street: string; city: string };
+type Customer = { id: string; name: string; street: string; city: string };
 type Line = { position: number; product: string };
 type Booking = {
-  partnerId: string;
-  partnerName: string;
+  customerId: string;
+  customerName: string;
   address: { street: string; city: string };
   lines: Line[];
 };
 
-const bookingForm = createTypedFormHooks<Booking>();
+const { useFormApi } = createTypedFormHooks<Booking>();
 
 export function useBookingActions() {
-  const api = bookingForm.useFormApi();
+  const api = useFormApi();
   return {
     // One commit: every subscriber hears once, and the rules run once over all four fields.
-    pickPartner: (partner: Partner) =>
+    pickCustomer: (customer: Customer) =>
       api.setValues({
-        partnerId: partner.id,
-        partnerName: partner.name,
-        'address.street': partner.street,
-        'address.city': partner.city,
+        customerId: customer.id,
+        customerName: customer.name,
+        'address.street': customer.street,
+        'address.city': customer.city,
       }),
     // An Immer recipe on one sub-tree: rows keep their objects, so memoized rows skip rendering.
     sortLines: () =>
